@@ -32,7 +32,7 @@ public class CyberfallLocalSettings extends ScriptableSystem {
   @runtimeProperty("ModSettings.step", "5.0")
   @runtimeProperty("ModSettings.min", "25.0")
   @runtimeProperty("ModSettings.max", "200.0")
-  public let wallLength: Float = 100.0;
+  public let wallLength: Float = 50.0;
 
   @runtimeProperty("ModSettings.mod", "Cyberfall")
   @runtimeProperty("ModSettings.category", "Wallrunning")
@@ -42,7 +42,7 @@ public class CyberfallLocalSettings extends ScriptableSystem {
   @runtimeProperty("ModSettings.step", "5.0")
   @runtimeProperty("ModSettings.min", "25.0")
   @runtimeProperty("ModSettings.max", "200.0")
-  public let wallSpeed: Float = 100.0;
+  public let wallSpeed: Float = 85.0;
 
   @runtimeProperty("ModSettings.mod", "Cyberfall")
   @runtimeProperty("ModSettings.category", "Wallrunning")
@@ -52,7 +52,7 @@ public class CyberfallLocalSettings extends ScriptableSystem {
   @runtimeProperty("ModSettings.step", "5.0")
   @runtimeProperty("ModSettings.min", "25.0")
   @runtimeProperty("ModSettings.max", "200.0")
-  public let kickStrength: Float = 100.0;
+  public let kickStrength: Float = 35.0;
 
   @runtimeProperty("ModSettings.mod", "Cyberfall")
   @runtimeProperty("ModSettings.category", "Wallrunning")
