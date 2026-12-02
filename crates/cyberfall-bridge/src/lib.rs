@@ -36,7 +36,6 @@ pub struct Bridge {
     prev_speed: f32,
     // (distance, clearance) of a bump ahead, for the next step only.
     ahead: Option<(f32, f32)>,
-    touch_refresh: bool,
     kick_window: f32,
     kick_normal: Vec3,
     // Fastest along-wall speed of the current run.
@@ -74,7 +73,6 @@ impl Bridge {
             missing_for: 0.0,
             prev_speed: 0.0,
             ahead: None,
-            touch_refresh: false,
             kick_window: 0.0,
             kick_normal: Vec3::ZERO,
             run_speed: 0.0,
@@ -215,7 +213,6 @@ impl Bridge {
         self.velocity = kick_velocity(self.velocity, self.kick_normal, look, &self.tuning);
         self.kick_window = 0.0;
         self.kick_tier = 0;
-        self.touch_refresh = false;
         self.last = Some(WallStep {
             velocity: self.velocity,
             state: self.state,
@@ -238,8 +235,7 @@ impl Bridge {
             let was_running = self.state.running;
             self.state.running = false;
             self.charging = false;
-            self.touch_refresh = false;
-            self.last = Some(WallStep {
+                self.last = Some(WallStep {
                 velocity: self.velocity,
                 state: self.state,
                 events: Vec::new(),
@@ -290,7 +286,6 @@ impl Bridge {
             self.velocity = keep_entry_speed(self.velocity, entry_speed, self.tuning.host_entry_keep);
             self.run_speed = 0.0;
         }
-        self.touch_refresh = !self.state.running && reading.is_some_and(|r| self.touches_wall(&r));
         if self.state.running {
             let n = self.state.normal;
             self.hold_run_speed(n);
@@ -301,12 +296,6 @@ impl Bridge {
         }
         self.last = Some(out);
         self.state.running
-    }
-
-    /// Any wall touch gives back air moves, even one that doesn't start a run.
-    fn touches_wall(&self, r: &WallReading) -> bool {
-        let t = &self.tuning;
-        is_wall(r.normal, t) && r.distance <= t.wallrun_grab_distance
     }
 
     /// Speed out from the wall that gets V around a bump in time.
@@ -362,8 +351,9 @@ impl Bridge {
         }
     }
 
+    /// Only starting a wallrun gives back the double jump and air dash, as in Titanfall 2.
     pub fn refresh_air_moves(&self) -> bool {
-        self.touch_refresh || self.last.as_ref().is_some_and(|l| l.refresh_air_moves)
+        self.last.as_ref().is_some_and(|l| l.refresh_air_moves)
     }
 
     pub fn roll(&self) -> f32 {
@@ -413,7 +403,6 @@ impl Bridge {
         self.missing_for = 0.0;
         self.prev_speed = 0.0;
         self.ahead = None;
-        self.touch_refresh = false;
         self.kick_window = 0.0;
         self.charging = false;
     }

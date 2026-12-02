@@ -354,15 +354,15 @@ fn keeping_entry_speed_leaves_the_entry_lift_alone() {
 }
 
 #[test]
-fn touching_the_wall_just_left_gives_back_jumps_and_dashes() {
+fn touching_the_wall_just_left_gives_nothing_back() {
     let mut b = on_wall();
     b.set_input(1.0, 0.0, 1.0, 0.0, true, false);
     b.step(true, DT);
     assert_eq!(b.ended(), ENDED_KICKED);
-    // Straight back onto the same wall: no new run, but the air moves return.
+    // Straight back onto the same wall: no new run, and no air moves either.
     touching(&mut b);
     assert!(!b.step(true, DT), "the same-wall rule still holds for runs");
-    assert!(b.refresh_air_moves());
+    assert!(!b.refresh_air_moves());
 }
 
 #[test]
@@ -377,24 +377,24 @@ fn a_wall_out_of_grab_reach_gives_nothing_back() {
 }
 
 #[test]
-fn a_touch_too_slow_to_run_still_gives_back_air_moves() {
+fn a_touch_too_slow_to_run_gives_nothing_back() {
     let mut b = Bridge::new();
     b.set_velocity(1.0, -1.0, 0.0);
     b.set_reading(true, 0.0, 1.0, 0.0, 0.0, 3);
     b.set_input(1.0, 0.0, 1.0, 0.0, false, false);
     assert!(!b.step(true, DT));
-    assert!(b.refresh_air_moves());
+    assert!(!b.refresh_air_moves());
 }
 
 #[test]
-fn getting_shoved_off_a_wall_still_gives_back_air_moves() {
-    // Touching the wall while moving away from it: no run, but the touch counts.
+fn getting_shoved_off_a_wall_gives_nothing_back() {
+    // Touching the wall while moving away from it: no run, and the touch alone counts for nothing.
     let mut b = Bridge::new();
     b.set_velocity(6.0, 3.0, 0.0);
     b.set_reading(true, 0.0, 1.0, 0.0, 0.0, 3);
     b.set_input(1.0, 0.0, 1.0, 0.0, false, false);
     assert!(!b.step(true, DT));
-    assert!(b.refresh_air_moves());
+    assert!(!b.refresh_air_moves());
 }
 
 #[test]

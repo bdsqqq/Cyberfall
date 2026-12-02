@@ -14,9 +14,10 @@ the 2.0 numbers (wall kick speeds, 1.75 s limit, ~9.4 m/s wall speed, gravity) a
 | sink | gravity off, sink curve ignored input | with no move input the hold is 30% as strong; after 1.5 s gravity is added | `wallrun_noInputSlipFrac` 0.7, `wallrun_slipstarttime` 1.5 (engine convars) |
 | bending walls | followed any normal | let go past a cos 0.8 change | `wallrun_angleChangeMinCos` |
 | same wall | could be re-grabbed after 1 s | blocked until you land | TF2 has no timer |
+| air moves | any wall touch, even without a run, gave back the double jump and air dash | only actually starting a wallrun does (TF2 `superjump_limitreset_onwallrun`) | your request; TF2 pilots refresh the double jump on wallrun, not on touch |
 | wall glue / lost-wall grace | 1.5 m/s / 0.2 s | 0.75 m/s / 0.1 s | estimate, halved; not from TF2 |
 
-not changed: kick values, time limit, camera tilt, air dash refresh on any wall touch (Cyberpunk has an air dash, Titanfall 2 pilots don't), `host_kick_up_scale`.
+not changed: kick values, time limit, camera tilt, `host_kick_up_scale`. a wallrun start still refreshes the air dash too (Cyberpunk has one, Titanfall 2 pilots don't).
 
 ## evidence and limits
 
