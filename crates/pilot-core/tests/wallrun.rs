@@ -128,26 +128,27 @@ fn speed_along_the_wall_climbs_toward_wallrun_speed() {
 }
 
 #[test]
-fn a_faster_runner_is_not_slowed_by_the_wall() {
+fn a_faster_runner_loses_the_excess_to_wall_friction() {
     let t = tuning();
     let fast = t.wallrun_speed + 2.0;
     let (s, _) = one(&wall_world(), running(&t, fast), &t, Input::default());
     assert_eq!(s.mode, Mode::Wallrunning);
-    assert!((s.velocity.x - fast).abs() < 1e-4);
+    assert!(s.velocity.x < fast && s.velocity.x > t.wallrun_speed, "got {}", s.velocity.x);
 }
 
 #[test]
 fn the_downward_pull_grows_over_the_run() {
     let t = tuning();
     let world = wall_world();
-    let (early, _) = one(&world, running(&t, t.sprint_speed), &t, Input::default());
+    let (early, _) = one(&world, running(&t, t.sprint_speed), &t, forward());
     let early_expected = t.wallrun_vertical_damping * t.wallrun_lift * DT;
     assert!((early.velocity.z - early_expected).abs() < 1e-4, "a small lift at the start: {}", early.velocity.z);
 
     let mut late = running(&t, t.sprint_speed);
     late.mode_time = t.wallrun_time_limit * 0.9;
-    let (late, _) = one(&world, late, &t, Input::default());
-    let target = t.wallrun_lift - t.wallrun_sink_ramp * t.wallrun_time_limit * 0.9;
+    let (late, _) = one(&world, late, &t, forward());
+    let slip = (t.wallrun_time_limit * 0.9 - t.wallrun_slip_start).max(0.0);
+    let target = t.wallrun_lift - t.wallrun_sink_ramp * t.wallrun_time_limit * 0.9 - t.gravity * slip;
     let late_expected = t.wallrun_vertical_damping * target * DT;
     assert!((late.velocity.z - late_expected).abs() < 1e-4, "vz {}", late.velocity.z);
     assert!(late.velocity.z < early.velocity.z, "later means heavier");

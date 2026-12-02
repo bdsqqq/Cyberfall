@@ -32,7 +32,7 @@ fn a_staged_step_starts_a_run_and_reports_it() {
     assert_eq!(b.ended(), ENDED_NONE);
     let glue = b.base_tuning().host_wall_glue_speed;
     assert!((b.velocity().y + glue).abs() < 1e-5, "V's own into-wall speed is replaced by the glue");
-    assert!((b.velocity().x - 65f32.sqrt()).abs() < 1e-4, "the 1 m/s into the wall is turned along it");
+    assert!((b.velocity().x - 8.0).abs() < 1e-4, "the 1 m/s into the wall is lost, as in Titanfall 2");
 }
 
 #[test]
@@ -295,17 +295,17 @@ fn the_script_probes_ahead_as_far_as_the_bridge_expects() {
 const S45: f32 = std::f32::consts::FRAC_1_SQRT_2;
 
 #[test]
-fn an_angled_entry_keeps_its_speed() {
+fn an_angled_entry_loses_its_into_wall_speed() {
     let mut b = Bridge::new();
     b.set_velocity(8.0 * S45, -8.0 * S45, 0.0);
     b.set_reading(true, 0.0, 1.0, 0.0, 0.0, 3);
     b.set_input(1.0, 0.0, 1.0, 0.0, false, false);
     assert!(b.step(true, DT));
-    assert!((along(&b) - 8.0).abs() < 1e-3, "along the wall at {}", along(&b));
+    assert!((along(&b) - 8.0 * S45).abs() < 1e-3, "along the wall at {}", along(&b));
 }
 
 #[test]
-fn an_entry_keeps_the_speed_the_game_took_off_on_impact() {
+fn an_entry_does_not_get_the_speed_the_game_took_off_on_impact_back() {
     let mut b = Bridge::new();
     b.set_input(1.0, 0.0, 1.0, 0.0, false, false);
     b.set_velocity(8.0 * S45, -8.0 * S45, 0.0);
@@ -315,7 +315,7 @@ fn an_entry_keeps_the_speed_the_game_took_off_on_impact() {
     b.set_velocity(8.0 * S45, 0.0, 0.0);
     b.set_reading(true, 0.0, 1.0, 0.0, 0.0, 3);
     assert!(b.step(true, DT));
-    assert!((along(&b) - 8.0).abs() < 1e-3, "along the wall at {}", along(&b));
+    assert!((along(&b) - 8.0 * S45).abs() < 1e-3, "along the wall at {}", along(&b));
 }
 
 #[test]

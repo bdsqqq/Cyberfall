@@ -126,16 +126,24 @@ pub fn kick_velocity(velocity: Vec3, normal: Vec3, look: Vec3, t: &Tuning) -> Ve
 }
 
 /// Velocity after one step of running along the wall.
-pub fn run_velocity(velocity: Vec3, normal: Vec3, elapsed: f32, dt: f32, t: &Tuning) -> Vec3 {
+///
+/// `holding` is whether the player is pressing a move direction. Without it the wall
+/// holds you up less (Titanfall 2's `wallrun_noInputSlipFrac`).
+pub fn run_velocity(velocity: Vec3, normal: Vec3, elapsed: f32, dt: f32, holding: bool, t: &Tuning) -> Vec3 {
     let side = UP.cross(normal);
     let tangent = if velocity.dot(side) >= 0.0 { side } else { -side };
     let mut along = velocity.dot(tangent);
     if along < t.wallrun_speed {
         along = t.wallrun_speed - (t.wallrun_speed - along) * (-t.wallrun_accel_rate * dt).exp();
+    } else {
+        // Friction: whatever you carry above the wall's cap bleeds off.
+        along = t.wallrun_speed + (along - t.wallrun_speed) * (-t.wallrun_friction * dt).exp();
     }
-    // Small lift at first, sinking the longer the run lasts.
-    let target = t.wallrun_lift - t.wallrun_sink_ramp * elapsed;
-    let vertical = velocity.z + t.wallrun_vertical_damping * (target - velocity.z) * dt;
+    // Small lift at first, sinking the longer the run lasts; gravity takes over after `wallrun_slip_start`.
+    let slip = (elapsed - t.wallrun_slip_start).max(0.0);
+    let target = t.wallrun_lift - t.wallrun_sink_ramp * elapsed - t.gravity * slip;
+    let damping = if holding { t.wallrun_vertical_damping } else { t.wallrun_vertical_damping * t.wallrun_no_input_hold };
+    let vertical = velocity.z + damping * (target - velocity.z) * dt;
     tangent * along + UP * vertical
 }
 
@@ -229,16 +237,21 @@ fn single(
     {
         Some(WallEnd::Detached)
     } else if let Some(wall) = touching {
-        // Follow the wall's normal if it curves.
-        s.normal = horizontal(wall.normal).normalize_or(s.normal);
-        None
+        // Follow the wall's normal if it curves, but let go if it bends too far away.
+        let next = horizontal(wall.normal).normalize_or(s.normal);
+        if next.dot(s.normal) < t.wallrun_angle_change_min_cos {
+            Some(WallEnd::Lost)
+        } else {
+            s.normal = next;
+            None
+        }
     } else {
         Some(WallEnd::Lost)
     };
 
     match ended {
         None => {
-            let v = run_velocity(velocity, s.normal, s.elapsed, dt, t);
+            let v = run_velocity(velocity, s.normal, s.elapsed, dt, input.move_forward != 0.0 || input.move_right != 0.0, t);
             s.elapsed += dt;
             WallStep {
                 velocity: v,

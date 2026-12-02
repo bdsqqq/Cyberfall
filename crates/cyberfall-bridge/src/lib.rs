@@ -198,14 +198,15 @@ impl Bridge {
         self.input.yaw
     }
 
-    /// Bumps and bends in the wall don't cost speed along it.
+    /// Bumps and bends in the wall don't cost speed along it, up to the wall's own
+    /// top speed. Anything above that is left to wall friction, as in Titanfall 2.
     fn hold_run_speed(&mut self, n: Vec3) {
         let along = flat(self.velocity - n * self.velocity.dot(n));
         let speed = along.length();
         if speed > 1e-3 && speed < self.run_speed {
             self.velocity += along * (self.run_speed / speed - 1.0);
         }
-        self.run_speed = self.run_speed.max(speed);
+        self.run_speed = self.run_speed.max(speed).min(self.tuning.wallrun_speed);
     }
 
     /// Jump was pressed just after leaving a wall without a kick: kick off it anyway.

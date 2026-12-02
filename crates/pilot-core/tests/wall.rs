@@ -45,12 +45,50 @@ fn contact_keeps_only_the_speed_along_the_wall() {
 }
 
 #[test]
-fn a_run_never_slows_a_faster_runner() {
+fn wall_friction_bleeds_off_speed_above_the_wall_cap() {
     let t = tuning();
     let (state, v) = running(t.wallrun_speed + 2.0);
     let out = step(&state, v, wall_y(), &idle(), &t);
     assert!(out.state.running);
-    assert!((along_wall(out.velocity) - (t.wallrun_speed + 2.0)).abs() < 1e-4);
+    let expected = t.wallrun_speed + 2.0 * (-t.wallrun_friction * DT).exp();
+    assert!((along_wall(out.velocity) - expected).abs() < 1e-4, "got {}", along_wall(out.velocity));
+}
+
+#[test]
+fn excess_speed_halves_in_under_a_fifth_of_a_second() {
+    let t = tuning();
+    let (mut state, mut v) = running(t.wallrun_speed + 3.0);
+    for _ in 0..12 {
+        let out = step(&state, v, wall_y(), &idle(), &t);
+        state = out.state;
+        v = out.velocity;
+    }
+    assert!(along_wall(v) - t.wallrun_speed < 1.5, "excess is still {}", along_wall(v) - t.wallrun_speed);
+}
+
+#[test]
+fn a_wall_that_bends_far_away_lets_go() {
+    let t = tuning();
+    let (state, v) = running(8.0);
+    let bent = Some(WallReading { normal: Vec3::new(0.0, 0.5, 0.0).normalize() + Vec3::new(0.8, 0.0, 0.0), distance: 0.0 });
+    let out = step(&state, v, bent, &idle(), &t);
+    assert_eq!(out.ended, Some(WallEnd::Lost));
+    let gentle = Some(WallReading { normal: Vec3::new(0.1, 1.0, 0.0).normalize(), distance: 0.0 });
+    assert!(step(&state, v, gentle, &idle(), &t).state.running, "a gentle curve is followed");
+}
+
+#[test]
+fn the_same_wall_stays_blocked_until_landing() {
+    let t = tuning();
+    let (mut state, v) = running(8.0);
+    state.last_normal = Vec3::Y;
+    state.running = false;
+    state.time_since_wall = 30.0;
+    state.grounded_since_wall = false;
+    let out = step(&state, v, wall_y(), &idle(), &t);
+    assert!(!out.state.running, "no timer frees the wall");
+    let landed = touched_ground(&state);
+    assert!(step(&landed, v, wall_y(), &idle(), &t).state.running);
 }
 
 #[test]
@@ -158,8 +196,9 @@ fn vertical_speed_is_damped_and_sinks_more_the_longer_the_run() {
     let mut late = early;
     late.elapsed = 1.0;
     let rising = Vec3::new(8.0, 0.0, 3.0);
-    let e = step(&early, rising, wall_y(), &idle(), &t).velocity.z;
-    let l = step(&late, rising, wall_y(), &idle(), &t).velocity.z;
+    let holding = WallInput { move_forward: 1.0, ..WallInput::default() };
+    let e = step(&early, rising, wall_y(), &holding, &t).velocity.z;
+    let l = step(&late, rising, wall_y(), &holding, &t).velocity.z;
     // Vertical speed is pulled toward a target that starts at a small lift and
     // falls the longer the run lasts.
     let toward = |target: f32| 3.0 + t.wallrun_vertical_damping * (target - 3.0) * DT;
@@ -167,6 +206,25 @@ fn vertical_speed_is_damped_and_sinks_more_the_longer_the_run() {
     let expected_late = toward(t.wallrun_lift - t.wallrun_sink_ramp * 1.0);
     assert!((e - expected_early).abs() < 1e-4, "early {e} expected {expected_early}");
     assert!((l - expected_late).abs() < 1e-4, "late {l} expected {expected_late}");
+}
+
+#[test]
+fn without_input_the_wall_holds_you_up_less_and_gravity_arrives_late() {
+    let t = tuning();
+    let (mut state, _) = running(8.0);
+    state.elapsed = 0.5;
+    let v = Vec3::new(8.0, 0.0, 3.0);
+    let holding = WallInput { move_forward: 1.0, ..WallInput::default() };
+    let with = step(&state, v, wall_y(), &holding, &t).velocity.z;
+    let without = step(&state, v, wall_y(), &idle(), &t).velocity.z;
+    assert!((3.0 - without).abs() < (3.0 - with).abs(), "idle damping must be weaker: {without} vs {with}");
+    let mut slipping = state;
+    slipping.elapsed = t.wallrun_slip_start + 0.2;
+    assert!(slipping.elapsed < t.wallrun_time_limit, "the slip window must fit inside the run");
+    let slip_z = step(&slipping, v, wall_y(), &holding, &t).velocity.z;
+    state.elapsed = t.wallrun_slip_start - 0.5;
+    let still_z = step(&state, v, wall_y(), &holding, &t).velocity.z;
+    assert!(slip_z < still_z, "past the slip time V sinks faster: {slip_z} vs {still_z}");
 }
 
 #[test]

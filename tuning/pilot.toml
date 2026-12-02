@@ -112,8 +112,16 @@ wallrun_min_ground_clearance = 0.5
 wallrun_stick_distance = 0.3
 # source: host-scale (overridden by host_grab_distance in Cyberpunk)
 wallrun_grab_distance = 0.06
-# source: estimate (can't rerun the same wall for this long, unless you land)
-wallrun_same_wall_delay = 1.0
+# source: published (Titanfall 2 has no re-grab timer: a wall is blocked until you land; engine convar sameWallDot)
+wallrun_same_wall_delay = 1000.0
+# source: published (5xp/parkour reimplementation, sv_pk_wallrun_friction = 4; steady state 1500/4 = 375 u/s matches the recording): speed above the wall cap decays at this rate per second
+wallrun_friction = 4.0
+# source: tf2-settings (convar wallrun_noInputSlipFrac = 0.7): with no move input the hold against sinking is this much weaker (share of damping kept = 1 - 0.7)
+wallrun_no_input_hold = 0.3
+# source: tf2-settings (convar wallrun_slipstarttime = 1.5): after this long on a wall gravity takes over
+wallrun_slip_start = 1.5
+# source: tf2-settings (convar wallrun_angleChangeMinCos = 0.8): a wall bending away more than this lets go
+wallrun_angle_change_min_cos = 0.8
 # source: estimate
 wallrun_same_wall_dot = 0.9
 # source: telemetry wall-chain (steering this far away lets go)
@@ -152,12 +160,12 @@ mantle_min_approach_dot = 0.5
 # --- Cyberpunk only ---
 # source: estimate (multiplies wall_kick_up_speed)
 host_kick_up_scale = 0.75
-# source: estimate (m/s pushed into the wall while running)
-host_wall_glue_speed = 1.5
+# source: estimate (m/s pushed into the wall while running; was 1.5)
+host_wall_glue_speed = 0.75
 # source: estimate (seconds a run survives a gap in the wall)
-host_wall_lost_grace = 0.2
+host_wall_lost_grace = 0.1
 # source: estimate (share of into-wall speed turned along the wall, 0 to 1)
-host_entry_keep = 1.0
+host_entry_keep = 0.0
 # source: estimate (m/s, steering around things sticking out of walls)
 host_bump_speed = 4.0
 # source: estimate (seconds of look-ahead for bumps)
