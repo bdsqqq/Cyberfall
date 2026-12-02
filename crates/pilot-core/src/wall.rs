@@ -28,6 +28,11 @@ pub struct WallInput {
 }
 
 impl WallInput {
+    /// Unit horizontal direction the player is pushing toward, or zero.
+    pub fn wish_dir(&self) -> Vec3 {
+        self.as_input().wish_dir()
+    }
+
     fn as_input(&self) -> Input {
         Input { move_forward: self.move_forward, move_right: self.move_right, yaw: self.yaw, ..Input::default() }
     }
@@ -117,33 +122,79 @@ pub fn entry_velocity(velocity: Vec3, normal: Vec3, t: &Tuning) -> Vec3 {
     v
 }
 
-/// Velocity after a wall kick.
-pub fn kick_velocity(velocity: Vec3, normal: Vec3, look: Vec3, t: &Tuning) -> Vec3 {
-    let along_look = clip(horizontal(look), normal);
-    let mut v = clip(velocity, normal) + along_look * t.wall_kick_look_speed + normal * t.wall_kick_out_speed;
+/// Velocity after a wall kick. `wish` is the move input (not the look direction): its part
+/// along the wall adds `wall_kick_look_speed`, and its part into the wall takes
+/// `wall_kick_in_speed * dot^2` off the push away from it. A neutral stick is a plain push off.
+pub fn kick_velocity(velocity: Vec3, normal: Vec3, wish: Vec3, t: &Tuning) -> Vec3 {
+    let wish = horizontal(wish);
+    let toward_wall = wish.dot(normal);
+    let mut v = clip(velocity, normal) + clip(wish, normal) * t.wall_kick_look_speed + normal * t.wall_kick_out_speed;
+    if toward_wall < 0.0 {
+        v -= normal * (toward_wall * toward_wall * t.wall_kick_in_speed);
+    }
     v.z = t.wall_kick_up_speed;
     v
 }
 
+/// Which way the move input points relative to the run, in four 90 degree sectors.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum WishAlong {
+    /// Within 45 degrees of the direction of travel.
+    Forward,
+    /// Neutral stick, or pushed into the wall.
+    Stop,
+    /// Pushed against the direction of travel.
+    Backward,
+    /// Pushed away from the wall.
+    Away,
+}
+
+/// Direction of travel along a wall: the way the player is already going.
+pub fn run_tangent(velocity: Vec3, normal: Vec3) -> Vec3 {
+    let side = UP.cross(normal);
+    if velocity.dot(side) >= 0.0 { side } else { -side }
+}
+
+pub fn wish_along(wish: Vec3, velocity: Vec3, normal: Vec3) -> WishAlong {
+    if wish == Vec3::ZERO {
+        return WishAlong::Stop;
+    }
+    let along = wish.dot(run_tangent(velocity, normal));
+    let away = wish.dot(normal);
+    if along.abs() >= away.abs() {
+        if along >= 0.0 { WishAlong::Forward } else { WishAlong::Backward }
+    } else if away > 0.0 {
+        WishAlong::Away
+    } else {
+        WishAlong::Stop
+    }
+}
+
 /// Velocity after one step of running along the wall.
 ///
-/// `holding` is whether the player is pressing a move direction. Without it the wall
-/// holds you up less (Titanfall 2's `wallrun_noInputSlipFrac`).
-pub fn run_velocity(velocity: Vec3, normal: Vec3, elapsed: f32, dt: f32, holding: bool, t: &Tuning) -> Vec3 {
-    let side = UP.cross(normal);
-    let tangent = if velocity.dot(side) >= 0.0 { side } else { -side };
+/// Wall friction pulls the speed along the wall toward a goal at `wallrun_friction` per second.
+/// The goal depends on where the move input points (measured in Titanfall 2 by zweek): forward
+/// holds `wallrun_speed`, a neutral stick or pushing into the wall goes to zero, and pushing back
+/// brakes harder. Pushing away ends the run elsewhere. Speed below the goal climbs to it.
+pub fn run_velocity(velocity: Vec3, normal: Vec3, elapsed: f32, dt: f32, wish: Vec3, t: &Tuning) -> Vec3 {
+    let tangent = run_tangent(velocity, normal);
     let mut along = velocity.dot(tangent);
-    if along < t.wallrun_speed {
-        along = t.wallrun_speed - (t.wallrun_speed - along) * (-t.wallrun_accel_rate * dt).exp();
-    } else {
-        // Friction: whatever you carry above the wall's cap bleeds off.
-        along = t.wallrun_speed + (along - t.wallrun_speed) * (-t.wallrun_friction * dt).exp();
+    match wish_along(wish, velocity, normal) {
+        WishAlong::Forward => {
+            if along < t.wallrun_speed {
+                along = t.wallrun_speed - (t.wallrun_speed - along) * (-t.wallrun_accel_rate * dt).exp();
+            } else {
+                // Friction: whatever you carry above the wall's cap bleeds off.
+                along = t.wallrun_speed + (along - t.wallrun_speed) * (-t.wallrun_friction * dt).exp();
+            }
+        }
+        WishAlong::Backward => along *= (-t.wallrun_friction * t.wallrun_brake_scale * dt).exp(),
+        WishAlong::Stop | WishAlong::Away => along *= (-t.wallrun_friction * dt).exp(),
     }
     // Small lift at first, sinking the longer the run lasts; gravity takes over after `wallrun_slip_start`.
     let slip = (elapsed - t.wallrun_slip_start).max(0.0);
     let target = t.wallrun_lift - t.wallrun_sink_ramp * elapsed - t.gravity * slip;
-    let damping = if holding { t.wallrun_vertical_damping } else { t.wallrun_vertical_damping * t.wallrun_no_input_hold };
-    let vertical = velocity.z + damping * (target - velocity.z) * dt;
+    let vertical = velocity.z + t.wallrun_vertical_damping * (target - velocity.z) * dt;
     tangent * along + UP * vertical
 }
 
@@ -251,7 +302,7 @@ fn single(
 
     match ended {
         None => {
-            let v = run_velocity(velocity, s.normal, s.elapsed, dt, input.move_forward != 0.0 || input.move_right != 0.0, t);
+            let v = run_velocity(velocity, s.normal, s.elapsed, dt, input.wish_dir(), t);
             s.elapsed += dt;
             WallStep {
                 velocity: v,
@@ -263,7 +314,7 @@ fn single(
             }
         }
         Some(WallEnd::Kicked) => WallStep {
-            velocity: kick_velocity(velocity, s.normal, input.as_input().forward(), t),
+            velocity: kick_velocity(velocity, s.normal, input.wish_dir(), t),
             state: leave(&s),
             events: vec![WallEvent::Kicked, WallEvent::Ended],
             ended,

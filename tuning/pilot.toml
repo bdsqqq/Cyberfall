@@ -116,16 +116,16 @@ wallrun_grab_distance = 0.06
 wallrun_same_wall_delay = 1000.0
 # source: published (5xp/parkour reimplementation, sv_pk_wallrun_friction = 4; steady state 1500/4 = 375 u/s matches the recording): speed above the wall cap decays at this rate per second
 wallrun_friction = 4.0
-# source: tf2-settings (convar wallrun_noInputSlipFrac = 0.7): with no move input the hold against sinking is this much weaker (share of damping kept = 1 - 0.7)
-wallrun_no_input_hold = 0.3
+# source: estimate (zweek: pushing back on a wall "slows us down faster than normal"; no number given)
+wallrun_brake_scale = 2.0
 # source: tf2-settings (convar wallrun_slipstarttime = 1.5): after this long on a wall gravity takes over
 wallrun_slip_start = 1.5
 # source: tf2-settings (convar wallrun_angleChangeMinCos = 0.8): a wall bending away more than this lets go
 wallrun_angle_change_min_cos = 0.8
 # source: estimate
 wallrun_same_wall_dot = 0.9
-# source: telemetry wall-chain (steering this far away lets go)
-wallrun_detach_dot = 0.74
+# source: published (zweek: the input sectors are four 90 degree ranges, so away beyond 45 degrees lets go)
+wallrun_detach_dot = 0.7071
 # source: estimate
 wallrun_stall_speed = 1.5
 # source: tf2-settings wallrunJumpOutwardSpeed = 205
@@ -134,6 +134,8 @@ wall_kick_out_speed = 5.207
 wall_kick_up_speed = 5.842
 # source: tf2-settings wallrunJumpInputDirSpeed = 80
 wall_kick_look_speed = 2.032
+# source: published (zweek, "Jumping off walls is really complicated, actually", 20:33: inward speed 172 u/s, applied as dot^2 when the input points into the wall)
+wall_kick_in_speed = 4.369
 # source: telemetry wallrun
 wall_fall_off_push = 1.778
 # source: estimate (camera lean)

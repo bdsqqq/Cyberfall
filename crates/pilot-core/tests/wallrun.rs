@@ -116,12 +116,12 @@ fn the_same_wall_cannot_be_reused_straight_away() {
 fn speed_along_the_wall_climbs_toward_wallrun_speed() {
     let t = tuning();
     let world = wall_world();
-    let (s, _) = one(&world, running(&t, t.sprint_speed), &t, Input::default());
+    let (s, _) = one(&world, running(&t, t.sprint_speed), &t, forward());
     let expected = t.wallrun_speed - (t.wallrun_speed - t.sprint_speed) * (-t.wallrun_accel_rate * DT).exp();
     assert!((s.velocity.x - expected).abs() < 1e-4, "speed {}", s.velocity.x);
 
     let ticks = ((t.wallrun_time_limit / DT) as usize).saturating_sub(2);
-    let (s, _) = run(&world, running(&t, t.sprint_speed), &t, ticks, |_| Input::default());
+    let (s, _) = run(&world, running(&t, t.sprint_speed), &t, ticks, |_| forward());
     assert_eq!(s.mode, Mode::Wallrunning);
     assert!(s.velocity.x <= t.wallrun_speed + 1e-4);
     assert!(s.velocity.x > t.sprint_speed);
@@ -178,7 +178,7 @@ fn the_time_limit_ends_the_run() {
 fn a_wall_kick_launches_away_and_up() {
     let t = tuning();
     let world = wall_world();
-    let jump = Input { jump: Button::PRESSED, ..Input::default() };
+    let jump = Input { jump: Button::PRESSED, move_forward: 1.0, ..Input::default() };
     let (s, events) = one(&world, running(&t, t.sprint_speed), &t, jump);
     assert_eq!(s.mode, Mode::Airborne);
     assert_eq!(events, vec![Event::WallKicked, Event::WallrunEnded]);

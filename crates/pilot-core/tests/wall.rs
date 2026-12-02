@@ -27,6 +27,11 @@ fn idle() -> WallInput {
     WallInput::default()
 }
 
+/// Stick pushed along +X, the direction these tests run in.
+fn onward() -> WallInput {
+    WallInput { move_forward: 1.0, ..WallInput::default() }
+}
+
 fn step(state: &WallState, v: Vec3, reading: Option<WallReading>, input: &WallInput, t: &Tuning) -> pilot_core::wall::WallStep {
     wall_step(state, v, reading, true, input, t, DT)
 }
@@ -48,7 +53,7 @@ fn contact_keeps_only_the_speed_along_the_wall() {
 fn wall_friction_bleeds_off_speed_above_the_wall_cap() {
     let t = tuning();
     let (state, v) = running(t.wallrun_speed + 2.0);
-    let out = step(&state, v, wall_y(), &idle(), &t);
+    let out = step(&state, v, wall_y(), &onward(), &t);
     assert!(out.state.running);
     let expected = t.wallrun_speed + 2.0 * (-t.wallrun_friction * DT).exp();
     assert!((along_wall(out.velocity) - expected).abs() < 1e-4, "got {}", along_wall(out.velocity));
@@ -59,7 +64,7 @@ fn excess_speed_halves_in_under_a_fifth_of_a_second() {
     let t = tuning();
     let (mut state, mut v) = running(t.wallrun_speed + 3.0);
     for _ in 0..12 {
-        let out = step(&state, v, wall_y(), &idle(), &t);
+        let out = step(&state, v, wall_y(), &onward(), &t);
         state = out.state;
         v = out.velocity;
     }
@@ -183,7 +188,7 @@ fn entry_lifts_vertical_speed_by_the_boost_but_not_past_it() {
 fn along_wall_speed_closes_on_the_ceiling_exponentially() {
     let t = tuning();
     let (state, v) = running(5.0);
-    let out = step(&state, v, wall_y(), &idle(), &t);
+    let out = step(&state, v, wall_y(), &onward(), &t);
     let expected = t.wallrun_speed - (t.wallrun_speed - 5.0) * (-t.wallrun_accel_rate * DT).exp();
     assert!((along_wall(out.velocity) - expected).abs() < 1e-4, "got {} expected {expected}", along_wall(out.velocity));
 }
@@ -209,22 +214,72 @@ fn vertical_speed_is_damped_and_sinks_more_the_longer_the_run() {
 }
 
 #[test]
-fn without_input_the_wall_holds_you_up_less_and_gravity_arrives_late() {
+fn gravity_arrives_after_the_slip_time() {
     let t = tuning();
     let (mut state, _) = running(8.0);
-    state.elapsed = 0.5;
     let v = Vec3::new(8.0, 0.0, 3.0);
-    let holding = WallInput { move_forward: 1.0, ..WallInput::default() };
-    let with = step(&state, v, wall_y(), &holding, &t).velocity.z;
-    let without = step(&state, v, wall_y(), &idle(), &t).velocity.z;
-    assert!((3.0 - without).abs() < (3.0 - with).abs(), "idle damping must be weaker: {without} vs {with}");
-    let mut slipping = state;
-    slipping.elapsed = t.wallrun_slip_start + 0.2;
-    assert!(slipping.elapsed < t.wallrun_time_limit, "the slip window must fit inside the run");
-    let slip_z = step(&slipping, v, wall_y(), &holding, &t).velocity.z;
     state.elapsed = t.wallrun_slip_start - 0.5;
-    let still_z = step(&state, v, wall_y(), &holding, &t).velocity.z;
-    assert!(slip_z < still_z, "past the slip time V sinks faster: {slip_z} vs {still_z}");
+    let before = step(&state, v, wall_y(), &onward(), &t).velocity.z;
+    state.elapsed = t.wallrun_slip_start + 0.2;
+    assert!(state.elapsed < t.wallrun_time_limit, "the slip window must fit inside the run");
+    let after = step(&state, v, wall_y(), &onward(), &t).velocity.z;
+    assert!(after < before, "past the slip time V sinks faster: {after} vs {before}");
+}
+
+#[test]
+fn a_neutral_stick_or_pushing_into_the_wall_drains_the_run_until_it_stalls() {
+    let t = tuning();
+    let into = WallInput { move_right: 1.0, yaw: 0.0, ..WallInput::default() };
+    // yaw 0 faces +X with right at -Y; the wall's face looks +Y, so right is into the wall.
+    for input in [idle(), into] {
+        let (mut state, mut v) = running(t.wallrun_speed);
+        for _ in 0..20 {
+            let out = step(&state, v, wall_y(), &input, &t);
+            assert!(out.state.running, "still above the stall speed");
+            state = out.state;
+            v = out.velocity;
+        }
+        let expected = t.wallrun_speed * (-t.wallrun_friction * 20.0 * DT).exp();
+        assert!((along_wall(v) - expected).abs() < 1e-3, "got {} expected {expected}", along_wall(v));
+        let ended = (0..60).find_map(|_| {
+            let out = step(&state, v, wall_y(), &input, &t);
+            state = out.state;
+            v = out.velocity;
+            out.ended
+        });
+        assert_eq!(ended, Some(WallEnd::Detached), "a drained run falls off");
+    }
+}
+
+#[test]
+fn pushing_back_brakes_harder_than_a_neutral_stick() {
+    let t = tuning();
+    let (state, v) = running(8.0);
+    let back = WallInput { move_forward: -1.0, ..WallInput::default() };
+    let neutral = step(&state, v, wall_y(), &idle(), &t);
+    let braked = step(&state, v, wall_y(), &back, &t);
+    assert!(along_wall(braked.velocity) < along_wall(neutral.velocity));
+}
+
+#[test]
+fn pushing_away_from_the_wall_lets_go() {
+    let t = tuning();
+    let (state, v) = running(8.0);
+    let away = WallInput { move_right: -1.0, ..WallInput::default() };
+    assert_eq!(step(&state, v, wall_y(), &away, &t).ended, Some(WallEnd::Detached));
+}
+
+#[test]
+fn the_input_sectors_are_four_quarters() {
+    use pilot_core::wall::{wish_along, WishAlong};
+    let (n, v) = (Vec3::Y, Vec3::new(8.0, 0.0, 0.0));
+    let at = |deg: f32| Vec3::new(deg.to_radians().cos(), deg.to_radians().sin(), 0.0);
+    assert_eq!(wish_along(at(0.0), v, n), WishAlong::Forward);
+    assert_eq!(wish_along(at(40.0), v, n), WishAlong::Forward);
+    assert_eq!(wish_along(at(50.0), v, n), WishAlong::Away);
+    assert_eq!(wish_along(at(-50.0), v, n), WishAlong::Stop);
+    assert_eq!(wish_along(at(180.0), v, n), WishAlong::Backward);
+    assert_eq!(wish_along(Vec3::ZERO, v, n), WishAlong::Stop);
 }
 
 #[test]
@@ -239,16 +294,36 @@ fn running_out_of_time_pushes_v_away_from_the_wall() {
 }
 
 #[test]
-fn the_kick_adds_look_speed_along_the_wall_only() {
+fn a_kick_follows_the_move_input_not_the_look() {
     let t = tuning();
     let (state, v) = running(8.0);
-    // Looking 30 degrees off the wall, toward it.
-    let jump = WallInput { jump_pressed: true, yaw: -30f32.to_radians(), ..idle() };
-    let out = step(&state, v, wall_y(), &jump, &t);
-    let along_gain = t.wall_kick_look_speed * 30f32.to_radians().cos();
-    assert!((out.velocity.x - (8.0 + along_gain)).abs() < 1e-4, "along {}", out.velocity.x);
-    assert!((out.velocity.y - t.wall_kick_out_speed).abs() < 1e-4, "outward is exactly the kick: {}", out.velocity.y);
+    // Looking 30 degrees into the wall changes nothing with a neutral stick.
+    let neutral = WallInput { jump_pressed: true, yaw: -30f32.to_radians(), ..idle() };
+    let out = step(&state, v, wall_y(), &neutral, &t);
+    assert!((out.velocity.x - 8.0).abs() < 1e-4, "no input, no forward boost: {}", out.velocity.x);
+    assert!((out.velocity.y - t.wall_kick_out_speed).abs() < 1e-4, "a plain push off: {}", out.velocity.y);
     assert!((out.velocity.z - t.wall_kick_up_speed).abs() < 1e-4);
+    // Input along the wall adds the forward boost.
+    let along = WallInput { jump_pressed: true, ..onward() };
+    let out = step(&state, v, wall_y(), &along, &t);
+    assert!((out.velocity.x - (8.0 + t.wall_kick_look_speed)).abs() < 1e-4, "along {}", out.velocity.x);
+    assert!((out.velocity.y - t.wall_kick_out_speed).abs() < 1e-4);
+}
+
+#[test]
+fn pressing_into_the_wall_weakens_the_kick_by_the_square_of_the_press() {
+    let t = tuning();
+    let (state, v) = running(8.0);
+    // Right is into the wall here.
+    let straight = WallInput { jump_pressed: true, move_right: 1.0, ..WallInput::default() };
+    let out = step(&state, v, wall_y(), &straight, &t);
+    assert!((out.velocity.y - (t.wall_kick_out_speed - t.wall_kick_in_speed)).abs() < 1e-4, "got {}", out.velocity.y);
+    // Half the press is a quarter of the penalty: the dot is cos 60 = 0.5 at a 60 degree stick angle.
+    let a = 60f32.to_radians();
+    let angled = WallInput { jump_pressed: true, move_forward: a.sin(), move_right: a.cos(), ..WallInput::default() };
+    let out = step(&state, v, wall_y(), &angled, &t);
+    let expected = t.wall_kick_out_speed - 0.25 * t.wall_kick_in_speed;
+    assert!((out.velocity.y - expected).abs() < 1e-3, "got {} expected {expected}", out.velocity.y);
 }
 
 #[test]

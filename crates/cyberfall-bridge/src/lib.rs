@@ -209,8 +209,7 @@ impl Bridge {
 
     /// Jump was pressed just after leaving a wall without a kick: kick off it anyway.
     fn late_kick(&mut self) -> bool {
-        let look = Vec3::new(self.input.yaw.cos(), self.input.yaw.sin(), 0.0);
-        self.velocity = kick_velocity(self.velocity, self.kick_normal, look, &self.tuning);
+        self.velocity = kick_velocity(self.velocity, self.kick_normal, self.input.wish_dir(), &self.tuning);
         self.kick_window = 0.0;
         self.kick_tier = 0;
         self.last = Some(WallStep {
@@ -262,8 +261,7 @@ impl Bridge {
             let tier = tier_for_hold(self.charge_time, &self.tuning);
             if out.ended.is_some_and(|end| end != WallEnd::Kicked) {
                 // The run ended mid-charge: kick with what was charged.
-                let look = Vec3::new(self.input.yaw.cos(), self.input.yaw.sin(), 0.0);
-                out.velocity = kick_velocity(velocity_before, out.state.last_normal, look, &charged(&self.tuning, tier.1));
+                out.velocity = kick_velocity(velocity_before, out.state.last_normal, self.input.wish_dir(), &charged(&self.tuning, tier.1));
                 out.ended = Some(WallEnd::Kicked);
                 out.events.push(WallEvent::Kicked);
             }

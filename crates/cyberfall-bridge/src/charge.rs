@@ -15,7 +15,7 @@ pub fn tier_for_hold(held: f32, t: &Tuning) -> (i32, f32) {
     }
 }
 
-/// Tuning whose kick pushes out and up `scale` times harder. The push along the look is unchanged.
+/// Tuning whose kick pushes out and up `scale` times harder. The push along the input is unchanged.
 pub fn charged(t: &Tuning, scale: f32) -> Tuning {
     let mut out = *t;
     out.wall_kick_out_speed *= scale;
