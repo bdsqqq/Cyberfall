@@ -141,6 +141,7 @@ private final func CyberfallWallUpdate(timeDelta: Float, stateContext: ref<State
   if CyberfallWallEnded() == 1 && CyberfallWallChargeTier() == 3 {
     this.CyberfallFullChargeFeedback(scriptInterface);
   };
+  CyberfallInterruptReloadOnWall(stateContext, scriptInterface);
   if CyberfallWallRefreshAirMoves() {
     stateContext.SetPermanentIntParameter(n"currentNumberOfJumps", 0, true);
     stateContext.SetPermanentIntParameter(n"currentNumberOfAirDodges", 0, true);

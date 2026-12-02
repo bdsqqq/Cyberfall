@@ -17,11 +17,14 @@ the 2.0 numbers (wall kick speeds, 1.75 s limit, ~9.4 m/s wall speed, gravity) a
 | bending walls | followed any normal | let go past a cos 0.8 change | `wallrun_angleChangeMinCos` |
 | same wall | could be re-grabbed after 1 s | blocked until you land | TF2 has no timer |
 | air moves | any wall touch, even without a run, gave back the double jump and air dash | only actually starting a wallrun does (TF2 `superjump_limitreset_onwallrun`) | your request; TF2 pilots refresh the double jump on wallrun, not on touch |
+| weapons on a wall | free to shoot and reload during a run | shooting needs Dexterity, reloading needs Reload Mania (the perks that gate those actions in a slide); a reload under way is cut off when the run starts | `mod/r6/scripts/Cyberfall/WeaponGate.reds` reads the same `CanWeaponShootWhileSliding` / `CanWeaponReloadWhileSliding` stat flags vanilla reads for sliding, so other sources of those flags open the wall too. dashing's own perk (Steady Dash) does not unlock the wall |
 | wall glue / lost-wall grace | 1.5 m/s / 0.2 s | 0.75 m/s / 0.1 s | estimate, halved; not from TF2 |
 
 not changed: kick values, time limit, camera tilt, `host_kick_up_scale`. a wallrun start still refreshes the air dash too (Cyberpunk has one, Titanfall 2 pilots don't).
 
 ## evidence and limits
+
+- `WeaponGate.reds` compiles against the 2.5 script bundle next to Magazine Reload, which also replaces `NoAmmoDecisions.ToReload`; the decompiled output shows the wall check running first and falling through to it. a deliberate type error in the file is caught by the compiler, so the check is live. it has not been run in game, and whether the cached ready/not-ready state lowers the weapon cleanly is the part most likely to need a fix.
 
 - 246 tests pass (`cargo test -p pilot-core -p pilot-tuning -p cyberfall-bridge -p replay`), including scoring against the real Northstar recordings.
 - gameplay feel is untested. the friction value comes from a reimplementation, not Respawn's own files.
