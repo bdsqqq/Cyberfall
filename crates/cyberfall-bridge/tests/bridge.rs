@@ -603,3 +603,98 @@ fn a_run_of_bumps_costs_no_speed() {
     }
     assert!(along(&b) >= speed - 1e-3, "kept {} of {}", along(&b), speed);
 }
+
+// --- event log ---
+
+fn events(b: &mut Bridge) -> Vec<String> {
+    b.drain_events()
+}
+
+fn kinds(lines: &[String]) -> Vec<String> {
+    lines.iter().map(|l| l.split("\"ev\":\"").nth(1).unwrap().split('"').next().unwrap().to_string()).collect()
+}
+
+#[test]
+fn a_flight_with_a_run_and_a_kick_logs_each_step_then_a_summary() {
+    let mut b = Bridge::new();
+    touching(&mut b);
+    b.step(true, DT);
+    b.set_velocity(8.0, 0.0, 0.0);
+    b.set_input(1.0, 0.0, 1.0, 0.0, true, false);
+    b.step(true, DT);
+    b.touched_ground();
+    let lines = events(&mut b);
+    assert_eq!(kinds(&lines), ["run_start", "run_end", "kick", "flight_end"]);
+    let end = lines.last().unwrap();
+    for field in ["\"runs\":1", "\"kicks\":1", "\"air_dashes\":0", "\"wall\":true", "\"trace\":["] {
+        assert!(end.contains(field), "{field} missing from {end}");
+    }
+    assert!(lines[0].contains("\"stick\":\"forward\"") && lines[0].contains("\"entry_h\":"));
+    assert!(lines[2].contains("\"h_gain\":") && lines[2].contains("\"stick\":\"forward\""));
+}
+
+#[test]
+fn every_line_stands_alone() {
+    let mut b = Bridge::new();
+    b.set_settings(true, false, 0.5, 0.85, 0.35, 1.0);
+    b.set_context(7.5, 1, 0);
+    touching(&mut b);
+    b.step(true, DT);
+    b.touched_ground();
+    for line in events(&mut b) {
+        for field in ["\"flight\":", "\"air_t\":", "\"h\":", "\"vz\":", "\"ctx\":{\"max_speed\":", "\"cfg\":{\"wall_speed\":"] {
+            assert!(line.contains(field), "{field} missing from {line}");
+        }
+        assert_eq!(line.matches('{').count(), line.matches('}').count(), "unbalanced braces in {line}");
+    }
+}
+
+#[test]
+fn the_settings_line_records_the_players_percentages_and_the_tuning_they_produce() {
+    let mut b = Bridge::new();
+    b.set_settings(true, true, 0.5, 0.85, 0.35, 1.0);
+    let lines = events(&mut b);
+    assert_eq!(kinds(&lines), ["settings"]);
+    assert!(lines[0].contains("\"wall_speed\":0.850") && lines[0].contains("\"kick\":0.350") && lines[0].contains("\"wall_length\":0.500"));
+    let t = b.tuning();
+    assert!(lines[0].contains(&format!("\"wallrun_speed\":{:.3}", t.wallrun_speed)));
+}
+
+#[test]
+fn an_air_dash_logs_the_speed_it_produced_a_few_frames_later() {
+    let mut b = Bridge::new();
+    b.set_velocity(6.0, 0.0, 0.0);
+    b.set_reading(false, 0.0, 0.0, 0.0, 0.0, 0);
+    b.set_input(1.0, 0.0, 1.0, 0.0, false, false);
+    b.step(true, DT);
+    b.air_dash();
+    for _ in 0..5 {
+        b.set_velocity(16.0, 0.0, 1.0);
+        b.step(true, DT);
+    }
+    b.touched_ground();
+    let lines = events(&mut b);
+    let mv = lines.iter().find(|l| l.contains("\"ev\":\"air_move\"")).expect("an air_move line");
+    assert!(mv.contains("\"kind\":\"air_dash\"") && mv.contains("\"h_before\":6.000") && mv.contains("\"h_after\":16.000") && mv.contains("\"h_gain\":10.000"), "{mv}");
+    assert!(lines.last().unwrap().contains("\"air_dashes\":1"));
+}
+
+#[test]
+fn a_short_uneventful_hop_logs_nothing() {
+    let mut b = Bridge::new();
+    b.set_velocity(5.0, 0.0, 3.0);
+    b.set_reading(false, 0.0, 0.0, 0.0, 0.0, 0);
+    for _ in 0..10 {
+        b.step(true, DT);
+    }
+    b.touched_ground();
+    assert!(events(&mut b).is_empty());
+}
+
+#[test]
+fn draining_empties_the_log() {
+    let mut b = Bridge::new();
+    b.set_settings(true, false, 1.0, 1.0, 1.0, 1.0);
+    assert_eq!(events(&mut b).len(), 1);
+    assert!(events(&mut b).is_empty());
+}

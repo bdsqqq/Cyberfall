@@ -35,6 +35,10 @@ public native func CyberfallWallSetCharge(hasChargeJump: Bool, jumpHeld: Bool) -
 public native func CyberfallWallCharging() -> Bool;
 // Charge tier of the most recent kick: 0 normal, 3 full.
 public native func CyberfallWallChargeTier() -> Int32;
+// Event log (red4ext/logs/cyberfall-events-*.jsonl): the game's own numbers, each air frame.
+public native func CyberfallWallSetContext(maxSpeed: Float, jumpsUsed: Int32, airDodgesUsed: Int32) -> Void;
+// 2 = double jump (the air dash is noted by CyberfallWallAirDash).
+public native func CyberfallWallNoteAirMove(kind: Int32) -> Void;
 
 // Momentum slide.
 public native func CyberfallSlideSetSettings(enabled: Bool, speed: Float) -> Void;

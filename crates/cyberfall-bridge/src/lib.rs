@@ -3,9 +3,11 @@
 
 pub mod charge;
 pub mod slide;
+pub mod telemetry;
 
 use charge::{charged, tier_for_hold};
 use slide::Slide;
+use telemetry::Telemetry;
 use glam::Vec3;
 use pilot_core::collide::is_wall;
 use pilot_core::settings::{apply, WallSettings};
@@ -47,6 +49,7 @@ pub struct Bridge {
     charge_time: f32,
     // Charge tier of the most recent kick, 0 for a normal one.
     kick_tier: i32,
+    telemetry: Telemetry,
     slide: Slide,
 }
 
@@ -81,6 +84,7 @@ impl Bridge {
             charging: false,
             charge_time: 0.0,
             kick_tier: 0,
+            telemetry: Telemetry::new(),
             slide: Slide::new(&base),
         }
     }
@@ -108,6 +112,8 @@ impl Bridge {
     pub fn set_settings(&mut self, enabled: bool, needs_perk: bool, length: f32, speed: f32, kick: f32, tilt: f32) {
         self.settings = WallSettings { enabled, needs_perk, length, speed, kick, tilt };
         self.tuning = for_cyberpunk(&apply(&self.base, &self.settings));
+        let t = self.tuning;
+        self.telemetry.settings(enabled, needs_perk, length, speed, kick, tilt, &t);
     }
 
     pub fn enabled(&self) -> bool {
@@ -209,7 +215,9 @@ impl Bridge {
 
     /// Jump was pressed just after leaving a wall without a kick: kick off it anyway.
     fn late_kick(&mut self) -> bool {
+        let before = self.velocity;
         self.velocity = kick_velocity(self.velocity, self.kick_normal, self.input.wish_dir(), &self.tuning);
+        self.telemetry.kicked(before, self.velocity, self.kick_normal, self.input.wish_dir(), 0, true, 0.0);
         self.kick_window = 0.0;
         self.kick_tier = 0;
         self.last = Some(WallStep {
@@ -244,6 +252,7 @@ impl Bridge {
             });
             return false;
         }
+        self.telemetry.sample(self.velocity, dt, self.state.running.then_some(self.state.normal));
         if !self.state.running && self.input.jump_pressed && self.kick_window > 0.0 {
             return self.late_kick();
         }
@@ -274,8 +283,22 @@ impl Bridge {
         if !out.state.running {
             self.charging = false;
         }
+        let prev_state = self.state;
         self.state = out.state;
         self.velocity = out.velocity;
+        let wish = self.input.wish_dir();
+        if let Some(end) = out.ended {
+            let cause = match end {
+                WallEnd::Kicked => "kicked",
+                WallEnd::TimedOut => "timed_out",
+                WallEnd::Detached => "detached",
+                WallEnd::Lost => "lost",
+            };
+            self.telemetry.run_ended(cause, prev_state.elapsed, velocity_before, prev_state.normal, wish);
+            if end == WallEnd::Kicked {
+                self.telemetry.kicked(velocity_before, out.velocity, prev_state.normal, wish, self.kick_tier, false, prev_state.elapsed);
+            }
+        }
         if out.ended.is_some_and(|end| end != WallEnd::Kicked) {
             self.kick_window = self.tuning.host_late_kick_window;
             self.kick_normal = self.state.last_normal;
@@ -283,6 +306,7 @@ impl Bridge {
         if out.events.contains(&WallEvent::Started) {
             self.velocity = keep_entry_speed(self.velocity, entry_speed, self.tuning.host_entry_keep);
             self.run_speed = 0.0;
+            self.telemetry.run_started(entry_speed, velocity_before, self.velocity, self.state.normal, wish, out.refresh_air_moves);
         }
         if self.state.running {
             let n = self.state.normal;
@@ -367,11 +391,29 @@ impl Bridge {
     pub fn air_dash(&mut self) {
         self.charging = false;
         if self.state.running {
+            self.telemetry.run_ended("air_dash", self.state.elapsed, self.velocity, self.state.normal, self.input.wish_dir());
             self.state = leave(&self.state);
         }
+        self.telemetry.air_move(telemetry::AIR_DASH);
+    }
+
+    /// A double jump started (called by the scripts; the dash is noted by `air_dash`).
+    pub fn note_air_move(&mut self, kind: i32) {
+        self.telemetry.air_move(kind);
+    }
+
+    /// The host's own numbers for the event log: MaxSpeed stat, jumps and air dashes spent.
+    pub fn set_context(&mut self, max_speed: f32, jumps_used: i32, air_dodges_used: i32) {
+        self.telemetry.set_context(max_speed, jumps_used, air_dodges_used);
+    }
+
+    /// Event-log lines (JSON fragments, no braces) since the last call.
+    pub fn drain_events(&mut self) -> Vec<String> {
+        self.telemetry.drain()
     }
 
     pub fn touched_ground(&mut self) {
+        self.telemetry.landed();
         self.charging = false;
         self.prev_speed = 0.0;
         self.kick_window = 0.0;
@@ -395,6 +437,9 @@ impl Bridge {
     }
 
     pub fn reset(&mut self) {
+        if self.state.running {
+            self.telemetry.run_ended("reset", self.state.elapsed, self.velocity, self.state.normal, self.input.wish_dir());
+        }
         self.state = WallState::default();
         self.last = None;
         self.camera_roll = 0.0;

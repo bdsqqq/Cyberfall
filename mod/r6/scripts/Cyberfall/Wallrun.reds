@@ -56,6 +56,13 @@ protected const func EnterCondition(const stateContext: ref<StateContext>, const
   return wrappedMethod(stateContext, scriptInterface);
 }
 
+// Event log: a double jump, whether or not a wall was involved.
+@wrapMethod(DoubleJumpEvents)
+public func OnEnter(stateContext: ref<StateContext>, scriptInterface: ref<StateGameScriptInterface>) -> Void {
+  wrappedMethod(stateContext, scriptInterface);
+  CyberfallWallNoteAirMove(2);
+}
+
 // The air dash ("dodge") is a ground state class, so this also fires mid-air.
 @wrapMethod(LocomotionGroundEvents)
 public func OnEnter(stateContext: ref<StateContext>, scriptInterface: ref<StateGameScriptInterface>) -> Void {
@@ -127,6 +134,12 @@ private final func CyberfallWallUpdate(timeDelta: Float, stateContext: ref<State
   this.CyberfallReadWall(scriptInterface, position, velocity, wasRunning);
 
   let facing: Vector4 = scriptInterface.executionOwner.GetWorldForward();
+  let jumps: StateResultInt = stateContext.GetPermanentIntParameter(n"currentNumberOfJumps");
+  let dodges: StateResultInt = stateContext.GetPermanentIntParameter(n"currentNumberOfAirDodges");
+  CyberfallWallSetContext(
+    scriptInterface.GetStatsSystem().GetStatValue(Cast<StatsObjectID>(scriptInterface.ownerEntityID), gamedataStatType.MaxSpeed),
+    jumps.valid ? jumps.value : -1,
+    dodges.valid ? dodges.value : -1);
   CyberfallWallSetVelocity(velocity.X, velocity.Y, velocity.Z);
   CyberfallWallSetInput(
     scriptInterface.GetActionValue(n"MoveY"),

@@ -1,7 +1,10 @@
 //! RED4ext plugin: the wall controller as global natives for the scripts.
 //! Logic lives in `cyberfall-bridge`.
 
+use std::fs::{self, File, OpenOptions};
+use std::io::Write;
 use std::sync::{Mutex, MutexGuard, OnceLock};
+use std::time::{SystemTime, UNIX_EPOCH};
 
 use cyberfall_bridge::Bridge;
 use red4ext_rs::{
@@ -49,6 +52,8 @@ impl Plugin for Cyberfall {
             GlobalExport(global!(c"CyberfallWallSetCharge", set_charge)),
             GlobalExport(global!(c"CyberfallWallCharging", charging)),
             GlobalExport(global!(c"CyberfallWallChargeTier", charge_tier)),
+            GlobalExport(global!(c"CyberfallWallSetContext", set_context)),
+            GlobalExport(global!(c"CyberfallWallNoteAirMove", note_air_move)),
             GlobalExport(global!(c"CyberfallSlideSetSettings", slide_set_settings)),
             GlobalExport(global!(c"CyberfallSlideEnabled", slide_enabled)),
             GlobalExport(global!(c"CyberfallSlideNoteAir", slide_note_air)),
@@ -77,12 +82,50 @@ fn bridge() -> MutexGuard<'static, Bridge> {
         .unwrap_or_else(|poisoned| poisoned.into_inner())
 }
 
+/// Event log: red4ext/logs/cyberfall-events-<unix seconds>.jsonl, one line per event.
+/// Best effort: a failure to write never reaches the game.
+fn write_events(lines: Vec<String>) {
+    if lines.is_empty() {
+        return;
+    }
+    static LOG: OnceLock<Mutex<Option<File>>> = OnceLock::new();
+    let slot = LOG.get_or_init(|| {
+        let opened = (|| {
+            let exe = std::env::current_exe().ok()?;
+            let dir = exe.parent()?.parent()?.parent()?.join("red4ext").join("logs");
+            fs::create_dir_all(&dir).ok()?;
+            let stamp = SystemTime::now().duration_since(UNIX_EPOCH).ok()?.as_secs();
+            OpenOptions::new().create(true).append(true).open(dir.join(format!("cyberfall-events-{stamp}.jsonl"))).ok()
+        })();
+        Mutex::new(opened)
+    });
+    let mut guard = slot.lock().unwrap_or_else(|p| p.into_inner());
+    if let Some(file) = guard.as_mut() {
+        let stamp = SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_millis()).unwrap_or(0);
+        for line in lines {
+            let _ = writeln!(file, "{{\"ts\":{stamp},{line}}}");
+        }
+        let _ = file.flush();
+    }
+}
+
+/// Run `f` on the bridge, then write whatever events it produced.
+fn with_bridge<R>(f: impl FnOnce(&mut Bridge) -> R) -> R {
+    let (out, lines) = {
+        let mut b = bridge();
+        let out = f(&mut b);
+        (out, b.drain_events())
+    };
+    write_events(lines);
+    out
+}
+
 fn version() -> String {
     env!("CARGO_PKG_VERSION").to_string()
 }
 
 fn set_settings(enabled: bool, needs_perk: bool, length: f32, speed: f32, kick: f32, tilt: f32) {
-    bridge().set_settings(enabled, needs_perk, length, speed, kick, tilt);
+    with_bridge(|b| b.set_settings(enabled, needs_perk, length, speed, kick, tilt));
 }
 
 fn enabled() -> bool {
@@ -106,7 +149,7 @@ fn set_input(forward: f32, right: f32, facing_x: f32, facing_y: f32, jump: bool,
 }
 
 fn step(ground_clear: bool, dt: f32) -> bool {
-    bridge().step(ground_clear, dt)
+    with_bridge(|b| b.step(ground_clear, dt))
 }
 
 fn running() -> bool {
@@ -150,15 +193,23 @@ fn advance_air(dt: f32) {
 }
 
 fn touched_ground() {
-    bridge().touched_ground();
+    with_bridge(|b| b.touched_ground());
 }
 
 fn reset() {
-    bridge().reset();
+    with_bridge(|b| b.reset());
 }
 
 fn air_dash() {
-    bridge().air_dash();
+    with_bridge(|b| b.air_dash());
+}
+
+fn set_context(max_speed: f32, jumps_used: i32, air_dodges_used: i32) {
+    bridge().set_context(max_speed, jumps_used, air_dodges_used);
+}
+
+fn note_air_move(kind: i32) {
+    with_bridge(|b| b.note_air_move(kind));
 }
 
 fn set_ahead(blocked: bool, distance: f32, clearance: f32) {
