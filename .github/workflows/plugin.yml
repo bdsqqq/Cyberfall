@@ -2,7 +2,7 @@ name: plugin
 on:
   workflow_dispatch:
   push:
-    branches: [titanfall-faithful]
+    branches: [main]
 jobs:
   build:
     runs-on: windows-2022
