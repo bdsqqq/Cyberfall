@@ -39,6 +39,10 @@ public native func CyberfallWallChargeTier() -> Int32;
 public native func CyberfallWallSetContext(maxSpeed: Float, jumpsUsed: Int32, airDodgesUsed: Int32) -> Void;
 // 2 = double jump (the air dash is noted by CyberfallWallAirDash).
 public native func CyberfallWallNoteAirMove(kind: Int32) -> Void;
+// Titanfall air control after a wall: the stick adds no speed along itself above a small cap.
+public native func CyberfallWallSetAirLimit(enabled: Bool) -> Void;
+// The limit changed V's velocity this frame, so the impulse must be applied.
+public native func CyberfallWallAirAdjusted() -> Bool;
 
 // Momentum slide.
 public native func CyberfallSlideSetSettings(enabled: Bool, speed: Float) -> Void;

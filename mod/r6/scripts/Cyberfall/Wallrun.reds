@@ -63,6 +63,13 @@ public func OnEnter(stateContext: ref<StateContext>, scriptInterface: ref<StateG
   CyberfallWallNoteAirMove(2);
 }
 
+// Event log and air limit: the air dash itself (the ground-state hook below fires for other states too).
+@wrapMethod(DodgeAirEvents)
+protected func OnEnter(stateContext: ref<StateContext>, scriptInterface: ref<StateGameScriptInterface>) -> Void {
+  wrappedMethod(stateContext, scriptInterface);
+  CyberfallWallNoteAirMove(1);
+}
+
 // The air dash ("dodge") is a ground state class, so this also fires mid-air.
 @wrapMethod(LocomotionGroundEvents)
 public func OnEnter(stateContext: ref<StateContext>, scriptInterface: ref<StateGameScriptInterface>) -> Void {
@@ -160,7 +167,7 @@ private final func CyberfallWallUpdate(timeDelta: Float, stateContext: ref<State
     stateContext.SetPermanentIntParameter(n"currentNumberOfAirDodges", 0, true);
     stateContext.SetPermanentBoolParameter(n"disableAirDash", false, true);
   };
-  if !running && !wasRunning && CyberfallWallEnded() != 1 {
+  if !running && !wasRunning && CyberfallWallEnded() != 1 && !CyberfallWallAirAdjusted() {
     CyberfallWallAdvanceAir(timeDelta);
     this.CyberfallApplyCameraRoll(scriptInterface, timeDelta);
     return;

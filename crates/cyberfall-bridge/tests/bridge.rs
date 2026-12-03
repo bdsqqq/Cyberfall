@@ -667,7 +667,7 @@ fn an_air_dash_logs_the_speed_it_produced_a_few_frames_later() {
     b.set_reading(false, 0.0, 0.0, 0.0, 0.0, 0);
     b.set_input(1.0, 0.0, 1.0, 0.0, false, false);
     b.step(true, DT);
-    b.air_dash();
+    b.note_air_move(1);
     for _ in 0..5 {
         b.set_velocity(16.0, 0.0, 1.0);
         b.step(true, DT);
@@ -697,4 +697,127 @@ fn draining_empties_the_log() {
     b.set_settings(true, false, 1.0, 1.0, 1.0, 1.0);
     assert_eq!(events(&mut b).len(), 1);
     assert!(events(&mut b).is_empty());
+}
+
+// --- air limit (Titanfall air control after a wall) ---
+
+/// V has just kicked off a wall at `speed` along +X, then flies free with the stick along +X.
+/// Each frame the "host" adds `host_push` m/s along the stick, as Cyberpunk's air control does.
+fn fly_after_kick(b: &mut Bridge, speed: f32, host_push: f32, frames: usize) -> f32 {
+    b.set_reading(true, 0.0, 1.0, 0.0, 0.0, 3);
+    b.set_velocity(speed, -1.0, 0.0);
+    b.set_input(1.0, 0.0, 1.0, 0.0, false, false);
+    b.step(true, DT);
+    b.set_velocity(speed, 0.0, 0.0);
+    b.set_input(1.0, 0.0, 1.0, 0.0, true, false);
+    b.step(true, DT);
+    let mut vx = b.velocity().x;
+    b.set_reading(false, 0.0, 0.0, 0.0, 0.0, 0);
+    b.set_input(1.0, 0.0, 1.0, 0.0, false, false);
+    for _ in 0..frames {
+        b.set_velocity(vx + host_push, b.velocity().y, b.velocity().z);
+        b.step(true, DT);
+        vx = b.velocity().x;
+    }
+    vx
+}
+
+#[test]
+fn after_a_wall_the_stick_adds_no_speed_once_fast() {
+    let mut on = Bridge::new();
+    let mut off = Bridge::new();
+    off.set_air_limit(false);
+    let with = fly_after_kick(&mut on, 10.0, 0.1, 30);
+    let without = fly_after_kick(&mut off, 10.0, 0.1, 30);
+    assert!(without - with > 2.5, "limit on {with:.2}, off {without:.2}");
+    assert!(on.air_adjusted() || with > 0.0, "the limit reports that it changed the velocity");
+}
+
+#[test]
+fn the_limit_cancels_only_what_the_host_added() {
+    let mut b = Bridge::new();
+    let start = fly_after_kick(&mut b, 10.0, 0.0, 5);
+    let mut b2 = Bridge::new();
+    let after = fly_after_kick(&mut b2, 10.0, 0.1, 5);
+    assert!((after - start).abs() < 0.05, "a pushing host gains nothing: {start:.3} vs {after:.3}");
+}
+
+#[test]
+fn slow_air_control_is_left_alone() {
+    // Below the cap along the stick, Titanfall lets the stick work, so a slow V keeps its steering.
+    let mut b = Bridge::new();
+    b.set_velocity(0.2, 0.0, 0.0);
+    b.set_reading(false, 0.0, 0.0, 0.0, 0.0, 0);
+    b.set_input(1.0, 0.0, 1.0, 0.0, false, false);
+    b.step(true, DT);
+    b.set_velocity(0.3, 0.0, 0.0);
+    b.step(true, DT);
+    assert!((b.velocity().x - 0.3).abs() < 1e-6 && !b.air_adjusted());
+}
+
+#[test]
+fn without_a_wall_the_game_keeps_its_air_control() {
+    let mut b = Bridge::new();
+    b.set_reading(false, 0.0, 0.0, 0.0, 0.0, 0);
+    b.set_input(1.0, 0.0, 1.0, 0.0, false, false);
+    b.set_velocity(10.0, 0.0, 0.0);
+    b.step(true, DT);
+    for _ in 0..30 {
+        b.set_velocity(b.velocity().x + 0.1, 0.0, 0.0);
+        b.step(true, DT);
+        assert!(!b.air_adjusted(), "a plain hop is not limited");
+    }
+    assert!((b.velocity().x - 13.0).abs() < 1e-3, "{}", b.velocity().x);
+}
+
+#[test]
+fn a_double_jump_or_dash_is_not_cancelled_just_after() {
+    let mut b = Bridge::new();
+    fly_after_kick(&mut b, 10.0, 0.0, 3);
+    b.note_air_move(2);
+    let before = b.velocity().x;
+    b.set_velocity(before + 3.0, 0.0, 8.0);
+    b.step(true, DT);
+    assert!(!b.air_adjusted() && (b.velocity().x - (before + 3.0)).abs() < 1e-5, "the game's own boost stays for a moment");
+}
+
+#[test]
+fn landing_ends_the_chain() {
+    let mut b = Bridge::new();
+    fly_after_kick(&mut b, 10.0, 0.0, 3);
+    b.touched_ground();
+    b.set_reading(false, 0.0, 0.0, 0.0, 0.0, 0);
+    b.set_velocity(10.0, 0.0, 0.0);
+    b.step(true, DT);
+    b.set_velocity(11.0, 0.0, 0.0);
+    b.step(true, DT);
+    assert!(!b.air_adjusted() && b.velocity().x == 11.0);
+}
+
+#[test]
+fn the_log_says_how_much_air_control_the_host_added_and_how_much_was_taken_back() {
+    let mut b = Bridge::new();
+    fly_after_kick(&mut b, 10.0, 0.1, 20);
+    b.touched_ground();
+    let lines = events(&mut b);
+    let end = lines.iter().find(|l| l.contains("\"ev\":\"flight_end\"")).expect("a flight_end");
+    assert!(end.contains("\"air_gain\":") && end.contains("\"air_limited\":") && end.contains("\"wish_time\":"));
+    assert!(end.contains("\"air_limit\":true"), "{end}");
+    let limited: f32 = end.split("\"air_limited\":").nth(1).unwrap().split(',').next().unwrap().parse().unwrap();
+    assert!(limited > 1.0, "most of the host's push should have been taken back: {limited}");
+}
+
+#[test]
+fn a_plain_hop_is_logged_as_a_baseline() {
+    let mut b = Bridge::new();
+    b.set_reading(false, 0.0, 0.0, 0.0, 0.0, 0);
+    b.set_input(1.0, 0.0, 1.0, 0.0, false, false);
+    b.set_velocity(7.9, 0.0, 4.0);
+    for _ in 0..30 {
+        b.step(true, DT);
+    }
+    b.touched_ground();
+    let lines = events(&mut b);
+    assert_eq!(kinds(&lines), ["flight_end"], "{lines:?}");
+    assert!(lines[0].contains("\"wall\":false") && lines[0].contains("\"runs\":0"));
 }

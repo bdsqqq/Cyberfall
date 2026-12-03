@@ -13,8 +13,9 @@ use pilot_core::Tuning;
 pub const AIR_DASH: i32 = 1;
 pub const DOUBLE_JUMP: i32 = 2;
 
-/// A flight shorter than this with no wall or air move in it isn't worth a line.
-const NOTABLE_AIR_TIME: f32 = 0.75;
+/// A flight shorter than this with no wall or air move in it isn't worth a line. Plain hops
+/// above it are kept: they are the baseline the wall flights are read against.
+const NOTABLE_AIR_TIME: f32 = 0.3;
 /// Frames to wait after an air move before reading the speed it produced.
 const AIR_MOVE_SETTLE_FRAMES: u8 = 4;
 /// Speed trace kept per flight, for the flight_end line: [air_t, h, vz] every TRACE_STEP seconds.
@@ -47,6 +48,11 @@ struct Flight {
     z: f32,
     z_max: f32,
     wall_t: f32,
+    // Host air control along the stick, summed over the flight (before the limit), and what the
+    // limit took back out, in m/s. Seconds with a stick direction held.
+    air_gain: f32,
+    air_limited: f32,
+    wish_t: f32,
     runs: u32,
     kicks: u32,
     dashes: u32,
@@ -78,6 +84,7 @@ pub struct Telemetry {
     cfg_speed: f32,
     cfg_length: f32,
     cfg_kick: f32,
+    cfg_air_limit: bool,
 }
 
 impl Telemetry {
@@ -99,6 +106,7 @@ impl Telemetry {
             cfg_speed: 1.0,
             cfg_length: 1.0,
             cfg_kick: 1.0,
+            cfg_air_limit: true,
         }
     }
 
@@ -129,15 +137,20 @@ impl Telemetry {
             line.push_str(&field);
         }
         line.push_str(&format!(
-            ",\"ctx\":{{\"max_speed\":{},\"jumps_used\":{},\"air_dodges_used\":{}}},\"cfg\":{{\"wall_speed\":{},\"wall_length\":{},\"kick\":{}}}",
+            ",\"ctx\":{{\"max_speed\":{},\"jumps_used\":{},\"air_dodges_used\":{}}},\"cfg\":{{\"wall_speed\":{},\"wall_length\":{},\"kick\":{},\"air_limit\":{}}}",
             n(self.ctx_max_speed),
             self.ctx_jumps,
             self.ctx_dodges,
             n(self.cfg_speed),
             n(self.cfg_length),
-            n(self.cfg_kick)
+            n(self.cfg_kick),
+            self.cfg_air_limit
         ));
         self.pending.push(line);
+    }
+
+    pub fn air_limit(&mut self, enabled: bool) {
+        self.cfg_air_limit = enabled;
     }
 
     pub fn settings(&mut self, enabled: bool, needs_perk: bool, length: f32, speed: f32, kick: f32, tilt: f32, t: &Tuning) {
@@ -167,7 +180,7 @@ impl Telemetry {
 
     /// Every air frame, with the game's velocity before this frame's wall step.
     /// `wall`: the normal of the wall V is running on, if any.
-    pub fn sample(&mut self, v: Vec3, dt: f32, wall: Option<Vec3>) {
+    pub fn sample(&mut self, v: Vec3, dt: f32, wall: Option<Vec3>, wish: Vec3, host_gain: f32, limited: f32) {
         let h = flat(v);
         if !self.airborne {
             self.airborne = true;
@@ -178,6 +191,11 @@ impl Telemetry {
             self.next_trace = 0.0;
         }
         self.f.t += dt;
+        if wish != Vec3::ZERO {
+            self.f.wish_t += dt;
+        }
+        self.f.air_gain += host_gain.max(0.0);
+        self.f.air_limited += limited;
         self.f.dist_h += h * dt;
         self.f.z += v.z * dt;
         self.f.z_max = self.f.z_max.max(self.f.z);
@@ -304,6 +322,9 @@ impl Telemetry {
                 format!("\"dist_h\":{}", n(f.dist_h)),
                 format!("\"height_gain_max\":{}", n(f.z_max)),
                 format!("\"wall_time\":{}", n(f.wall_t)),
+                format!("\"air_gain\":{}", n(f.air_gain)),
+                format!("\"air_limited\":{}", n(f.air_limited)),
+                format!("\"wish_time\":{}", n(f.wish_t)),
                 format!("\"runs\":{}", f.runs),
                 format!("\"kicks\":{}", f.kicks),
                 format!("\"air_dashes\":{}", f.dashes),
