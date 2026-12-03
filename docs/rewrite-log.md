@@ -9,6 +9,7 @@ Plan: Fable's first-principles design (redscript + TweakXL, no DLL). Steps in or
 | 3 inert legacy cut | 6564681 | compile, canary | decision wraps kept (unverified) |
 | 4 script event log | d68cbca | compile, canary, extractor; ran in game: lines land in gamelog.log | `land` over-fires |
 | 5 slide port, shadow | 445f6d0 | compile, canary; slide goldens from the Rust; in game: 0 diffs over 960 frames | slide kept as a port, not a tweak group (the stat-group route is unverified) |
+| 7 script authoritative (scripts) | this commit | compile (0 errors, 0 warnings), canary; no plugin native is referenced by any shipped script | not run in game as the only controller; Rust crates not yet deleted (waiting on how the golden generator survives) |
 | 6 controller port, shadow | 08d7c6b | compile, canary; goldens from the Rust; in game: self-test 0 fail, 0 diffs over 6900 frames | scaled settings, sensor |
 
 ## game run 3 Dec (445f6d0 scripts, impulse-fixed DLL)

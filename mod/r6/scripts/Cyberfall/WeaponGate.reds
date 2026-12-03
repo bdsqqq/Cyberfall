@@ -4,11 +4,11 @@
 // so anything else that grants those flags (cyberware, mods) opens the wall too.
 
 public func CyberfallWallBlocksShooting(owner: ref<GameObject>) -> Bool {
-  return CyberfallWallIsRunning() && !RPGManager.HasStatFlag(owner, gamedataStatType.CanWeaponShootWhileSliding);
+  return CyberfallWallOf(owner.GetGame()).Running() && !RPGManager.HasStatFlag(owner, gamedataStatType.CanWeaponShootWhileSliding);
 }
 
 public func CyberfallWallBlocksReload(owner: ref<GameObject>) -> Bool {
-  return CyberfallWallIsRunning() && !RPGManager.HasStatFlag(owner, gamedataStatType.CanWeaponReloadWhileSliding);
+  return CyberfallWallOf(owner.GetGame()).Running() && !RPGManager.HasStatFlag(owner, gamedataStatType.CanWeaponReloadWhileSliding);
 }
 
 // Ready/not-ready polls this each frame, so a run lowers the weapon and the end of one raises it.
@@ -40,7 +40,7 @@ protected final const func ToReload(const stateContext: ref<StateContext>, const
 
 // A reload already under way is cut off when the run starts, like sliding does.
 public func CyberfallInterruptReloadOnWall(stateContext: ref<StateContext>, scriptInterface: ref<StateGameScriptInterface>) -> Void {
-  if !CyberfallWallStarted() || !CyberfallWallBlocksReload(scriptInterface.executionOwner) {
+  if !CyberfallWallOf(scriptInterface.GetGame()).Started() || !CyberfallWallBlocksReload(scriptInterface.executionOwner) {
     return;
   };
   let psm: ref<AllBlackboardDefinitions> = GetAllBlackboardDefs();

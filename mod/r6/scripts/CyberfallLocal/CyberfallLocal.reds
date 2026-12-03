@@ -1,11 +1,9 @@
-// CyberfallLocal: a separate add-on for Cyberfall Wallrunning 2.0 (Phlompf, Nexus 37776).
-// Original code, written for local use. It contains no Cyberfall files and edits none:
-// it only calls the plugin natives that Cyberfall's own Natives.reds declares.
+// CyberfallLocal: the Mod Settings page for Cyberfall, plus Dark Future compatibility.
 //
-// 1. Mod Settings page for Cyberfall (replaces the CET + Native Settings menu, which stays uninstalled).
-// 2. Dark Future compatibility: Cyberfall never touches stamina, so wallrunning and wall kicks
-//    would skip Dark Future's low-hydration and smoking stamina costs. This charges the same
-//    sprint and jump costs vanilla charges, through the game's own PlayerStaminaHelpers.
+// 1. Mod Settings page "Cyberfall" (controller friendly; no CET overlay).
+// 2. Dark Future: wallrunning and wall kicks would skip Dark Future's low-hydration and smoking
+//    stamina costs, so this charges the same sprint and jump costs vanilla charges, through the
+//    game's own PlayerStaminaHelpers.
 module CyberfallLocal
 
 public class CyberfallLocalSettings extends ScriptableSystem {
@@ -95,12 +93,11 @@ public class CyberfallLocalSettings extends ScriptableSystem {
     return GameInstance.GetScriptableSystemsContainer(game).Get(NameOf<CyberfallLocalSettings>()) as CyberfallLocalSettings;
   }
 
-  // Push every setting into the plugin. Cyberfall's own CET menu did this on init and on each change.
+  // Push every setting into CyberfallSystem. Called on attach and on each Mod Settings change.
   public func Apply() -> Void {
-    CyberfallWallSetSettings(this.wallEnabled, this.needsPerk,
-      this.wallLength / 100.0, this.wallSpeed / 100.0, this.kickStrength / 100.0, this.cameraTilt / 100.0);
-    CyberfallShadowSystem.Get(this.GetGameInstance()).SetScale(this.wallLength / 100.0, this.wallSpeed / 100.0, this.kickStrength / 100.0, this.cameraTilt / 100.0, this.slideSpeed / 100.0);
-    CyberfallSlideSetSettings(this.slideEnabled, this.slideSpeed / 100.0);
+    CyberfallSystem.Get(this.GetGameInstance()).SetSettings(this.wallEnabled, this.needsPerk,
+      this.wallLength / 100.0, this.wallSpeed / 100.0, this.kickStrength / 100.0, this.cameraTilt / 100.0,
+      this.slideEnabled, this.slideSpeed / 100.0);
   }
 
   // Mod Settings values may not be loaded when the system attaches, so the first locomotion
@@ -117,14 +114,15 @@ public class CyberfallLocalSettings extends ScriptableSystem {
     if !this.staminaCosts || !this.wallEnabled || !IsDefined(player) {
       return;
     };
-    let running: Bool = CyberfallWallIsRunning();
+    let wall: ref<CfWall> = CyberfallWallOf(player.GetGame());
+    let running: Bool = wall.Running();
     if running {
       this.kickCharged = false;
       if !RPGManager.HasStatFlag(player, gamedataStatType.IsSprintStaminaFree) {
         PlayerStaminaHelpers.ModifyStamina(player, -PlayerStaminaHelpers.GetSprintStaminaCost());
       };
     };
-    let kicked: Bool = CyberfallWallEnded() == 1;
+    let kicked: Bool = wall.Ended() == 1;
     if kicked && !this.kickCharged {
       this.kickCharged = true;
       PlayerStaminaHelpers.ModifyStamina(player, -PlayerStaminaHelpers.GetJumpStaminaCost());

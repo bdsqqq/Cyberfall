@@ -1,5 +1,6 @@
-// Cyberfall: Titanfall 2 wallrunning.
-// Each air frame: read the wall, ask the plugin for V's velocity, apply the difference as an impulse.
+// Cyberfall: Titanfall 2 wallrunning, in redscript. Each air frame: read the wall, give the
+// controller (CfWall in Pilot.reds, owned by CyberfallSystem) the game's velocity and the stick,
+// and apply the velocity it wants as a one-frame impulse.
 
 // Air states a wallrun can happen in.
 public func CyberfallIsWallrunAirState(state: CName) -> Bool {
@@ -14,11 +15,11 @@ public func CyberfallHasAirDash(scriptInterface: ref<StateGameScriptInterface>) 
   return PlayerDevelopmentSystem.GetInstance(owner).IsNewPerkBought(owner, gamedataNewPerkType.Reflexes_Central_Milestone_3) == 3;
 }
 
-public func CyberfallMayWallrun(scriptInterface: ref<StateGameScriptInterface>) -> Bool {
-  if !CyberfallWallEnabled() {
-    return false;
-  };
-  return !CyberfallWallNeedsPerk() || CyberfallHasAirDash(scriptInterface);
+public func CyberfallSetReading(reading: ref<CfReading>, has: Bool, nx: Float, ny: Float, nz: Float, distance: Float, heights: Int32) -> Void {
+  reading.has = has;
+  reading.normal = CfV(nx, ny, nz);
+  reading.distance = distance;
+  reading.heights = heights;
 }
 
 // A temporary `impulse` that isn't set again is applied on two frames (docs/game-hooks.md, measured:
@@ -42,8 +43,9 @@ private let m_cyberfallGravityOff: Bool;
 @wrapMethod(LocomotionAirEvents)
 protected func OnUpdate(timeDelta: Float, stateContext: ref<StateContext>, scriptInterface: ref<StateGameScriptInterface>) -> Void {
   wrappedMethod(timeDelta, stateContext, scriptInterface);
+  CyberfallSystem.Get(scriptInterface.GetGame()).NoteAirFrame(DefaultTransition.GetLinearVelocity(scriptInterface), timeDelta);
   CyberfallSlideNoteAirFrame(timeDelta, stateContext, scriptInterface);
-  CyberfallSlideSoftenLanding(stateContext);
+  CyberfallSlideSoftenLanding(stateContext, scriptInterface.GetGame());
   this.CyberfallWallUpdate(timeDelta, stateContext, scriptInterface);
 }
 
@@ -56,7 +58,8 @@ public func OnExit(stateContext: ref<StateContext>, scriptInterface: ref<StateGa
 // The game's charge jump stays off on walls and just after leaving one.
 @wrapMethod(ChargeJumpDecisions)
 protected const func EnterCondition(const stateContext: ref<StateContext>, const scriptInterface: ref<StateGameScriptInterface>) -> Bool {
-  if CyberfallWallIsRunning() || CyberfallWallEnded() == 1 || CyberfallWallKickWindow() {
+  let wall: ref<CfWall> = CyberfallWallOf(scriptInterface.GetGame());
+  if wall.Running() || wall.Ended() == 1 || wall.kickWindow > 0.0 {
     return false;
   };
   return wrappedMethod(stateContext, scriptInterface);
@@ -65,7 +68,8 @@ protected const func EnterCondition(const stateContext: ref<StateContext>, const
 // Jump on a wall, or just after leaving one, is a kick, not a double jump.
 @wrapMethod(DoubleJumpDecisions)
 protected const func EnterCondition(const stateContext: ref<StateContext>, const scriptInterface: ref<StateGameScriptInterface>) -> Bool {
-  if CyberfallWallIsRunning() || CyberfallWallEnded() == 1 || CyberfallWallKickWindow() {
+  let wall: ref<CfWall> = CyberfallWallOf(scriptInterface.GetGame());
+  if wall.Running() || wall.Ended() == 1 || wall.kickWindow > 0.0 {
     return false;
   };
   return wrappedMethod(stateContext, scriptInterface);
@@ -75,27 +79,28 @@ protected const func EnterCondition(const stateContext: ref<StateContext>, const
 @wrapMethod(DoubleJumpEvents)
 public func OnEnter(stateContext: ref<StateContext>, scriptInterface: ref<StateGameScriptInterface>) -> Void {
   wrappedMethod(stateContext, scriptInterface);
-  CyberfallWallNoteAirMove(2);
+  CyberfallSystem.Get(scriptInterface.GetGame()).NoteFlightEvent(2);
+  CyberfallLog("air_move", "\"kind\":\"double_jump\",\"v\":" + CyberfallVec(DefaultTransition.GetLinearVelocity(scriptInterface)) + "," + CyberfallHost(stateContext, scriptInterface, 0.0));
 }
 
-// Event log and air limit: the air dash itself (the ground-state hook below fires for other states too).
+// The air dash itself.
 @wrapMethod(DodgeAirEvents)
 protected func OnEnter(stateContext: ref<StateContext>, scriptInterface: ref<StateGameScriptInterface>) -> Void {
   wrappedMethod(stateContext, scriptInterface);
-  CyberfallWallNoteAirMove(1);
+  CyberfallSystem.Get(scriptInterface.GetGame()).NoteFlightEvent(3);
+  CyberfallLog("air_move", "\"kind\":\"air_dash\",\"v\":" + CyberfallVec(DefaultTransition.GetLinearVelocity(scriptInterface)) + "," + CyberfallHost(stateContext, scriptInterface, 0.0));
 }
 
 // The air dash ("dodge") is a ground state class, so this also fires mid-air.
 @wrapMethod(LocomotionGroundEvents)
 public func OnEnter(stateContext: ref<StateContext>, scriptInterface: ref<StateGameScriptInterface>) -> Void {
   wrappedMethod(stateContext, scriptInterface);
+  let sys: ref<CyberfallSystem> = CyberfallSystem.Get(scriptInterface.GetGame());
   if this.IsTouchingGround(scriptInterface) {
-    CyberfallLog("land", "\"v\":" + CyberfallVec(DefaultTransition.GetLinearVelocity(scriptInterface)) + ",\"landing\":" + IntToString(stateContext.GetIntParameter(n"LandingType", true)) + "," + CyberfallHost(stateContext, scriptInterface, 0.0));
-    CyberfallWallTouchedGround();
-    CyberfallShadowGround(scriptInterface.GetGame());
+    sys.Landed(DefaultTransition.GetLinearVelocity(scriptInterface), stateContext.GetIntParameter(n"LandingType", true), CyberfallHost(stateContext, scriptInterface, 0.0));
+    sys.Wall().TouchedGround();
   } else {
-    CyberfallWallAirDash();
-    CyberfallShadowAirDash(scriptInterface.GetGame());
+    sys.Wall().AirDash();
   };
   CyberfallLevelCamera(scriptInterface);
 }
@@ -104,7 +109,7 @@ public func OnEnter(stateContext: ref<StateContext>, scriptInterface: ref<StateG
 // and the game also picks it mid-wallrun. Fall normally instead.
 @wrapMethod(UnsecureFootingFallDecisions)
 protected const func EnterCondition(const stateContext: ref<StateContext>, const scriptInterface: ref<StateGameScriptInterface>) -> Bool {
-  if CyberfallWallEnabled() {
+  if CyberfallSystem.Get(scriptInterface.GetGame()).wallEnabled {
     return false;
   };
   return wrappedMethod(stateContext, scriptInterface);
@@ -113,7 +118,7 @@ protected const func EnterCondition(const stateContext: ref<StateContext>, const
 // doubleJump can't re-enter itself, so once a wall gives the double jump back, drop to fall.
 @wrapMethod(FallDecisions)
 protected const func EnterCondition(const stateContext: ref<StateContext>, const scriptInterface: ref<StateGameScriptInterface>) -> Bool {
-  if CyberfallWallEnabled() && !CyberfallWallIsRunning()
+  if CyberfallSystem.Get(scriptInterface.GetGame()).wallEnabled && !CyberfallWallOf(scriptInterface.GetGame()).Running()
       && Equals(stateContext.GetStateMachineCurrentState(n"Locomotion"), n"doubleJump")
       && stateContext.GetIntParameter(n"currentNumberOfJumps", true) == 0 {
     return true;
@@ -130,28 +135,28 @@ public func CyberfallRollQuat(roll: Float) -> Quaternion {
 public func CyberfallLevelCamera(scriptInterface: ref<StateGameScriptInterface>) -> Void {
   let player: ref<PlayerPuppet> = scriptInterface.executionOwner as PlayerPuppet;
   if IsDefined(player) {
-    CyberfallWallCameraRoll(1000.0);
+    CyberfallWallOf(scriptInterface.GetGame()).CameraRoll(1000.0);
     player.GetFPPCameraComponent().SetLocalOrientation(CyberfallRollQuat(0.0));
   };
 }
 
 @addMethod(LocomotionAirEvents)
 private final func CyberfallWallUpdate(timeDelta: Float, stateContext: ref<StateContext>, scriptInterface: ref<StateGameScriptInterface>) -> Void {
+  let sys: ref<CyberfallSystem> = CyberfallSystem.Get(scriptInterface.GetGame());
+  let wall: ref<CfWall> = sys.Wall();
   let state: CName = stateContext.GetStateMachineCurrentState(n"Locomotion");
-  let wasRunning: Bool = CyberfallWallIsRunning();
+  let wasRunning: Bool = wall.Running();
 
-  if !CyberfallIsWallrunAirState(state) || this.IsTouchingGround(scriptInterface) || !CyberfallMayWallrun(scriptInterface) {
+  if !CyberfallIsWallrunAirState(state) || this.IsTouchingGround(scriptInterface) || !sys.MayWallrun(scriptInterface) {
     if wasRunning {
-      CyberfallWallReset();
-      CyberfallShadowReset(scriptInterface.GetGame());
+      wall.Reset();
       this.CyberfallRestoreGravity(stateContext, scriptInterface);
       CyberfallLevelCamera(scriptInterface);
     };
     return;
   };
   if wasRunning && Equals(state, n"dodgeAir") {
-    CyberfallWallReset();
-    CyberfallShadowReset(scriptInterface.GetGame());
+    wall.Reset();
     this.CyberfallRestoreGravity(stateContext, scriptInterface);
     return;
   };
@@ -160,50 +165,40 @@ private final func CyberfallWallUpdate(timeDelta: Float, stateContext: ref<State
   let position: Vector4 = DefaultTransition.GetPlayerPosition(scriptInterface);
   CyberfallLogSession(stateContext);
   CyberfallLogSeen(stateContext, velocity);
-  this.CyberfallReadWall(scriptInterface, position, velocity, wasRunning);
+  this.CyberfallReadWall(scriptInterface, position, velocity, wall.reading);
 
   let facing: Vector4 = scriptInterface.executionOwner.GetWorldForward();
-  let jumps: StateResultInt = stateContext.GetPermanentIntParameter(n"currentNumberOfJumps");
-  let dodges: StateResultInt = stateContext.GetPermanentIntParameter(n"currentNumberOfAirDodges");
-  CyberfallWallSetContext(
-    scriptInterface.GetStatsSystem().GetStatValue(Cast<StatsObjectID>(scriptInterface.ownerEntityID), gamedataStatType.MaxSpeed),
-    jumps.valid ? jumps.value : -1,
-    dodges.valid ? dodges.value : -1);
-  CyberfallWallSetVelocity(velocity.X, velocity.Y, velocity.Z);
-  let shadowIn: ref<CfInput> = new CfInput();
-  shadowIn.forward = scriptInterface.GetActionValue(n"MoveY");
-  shadowIn.right = scriptInterface.GetActionValue(n"MoveX");
-  shadowIn.facingX = facing.X;
-  shadowIn.facingY = facing.Y;
-  shadowIn.jump = scriptInterface.IsActionJustPressed(n"Jump");
-  shadowIn.crouch = scriptInterface.IsActionJustPressed(n"Crouch") || scriptInterface.IsActionJustTapped(n"ToggleCrouch");
-  CyberfallWallSetInput(shadowIn.forward, shadowIn.right, shadowIn.facingX, shadowIn.facingY, shadowIn.jump, shadowIn.crouch);
+  wall.velocity = velocity;
+  wall.input.forward = scriptInterface.GetActionValue(n"MoveY");
+  wall.input.right = scriptInterface.GetActionValue(n"MoveX");
+  wall.input.facingX = facing.X;
+  wall.input.facingY = facing.Y;
+  wall.input.jump = scriptInterface.IsActionJustPressed(n"Jump");
+  wall.input.crouch = scriptInterface.IsActionJustPressed(n"Crouch") || scriptInterface.IsActionJustTapped(n"ToggleCrouch");
 
-  let groundClear: Bool = this.CyberfallGroundClear(scriptInterface, position);
-  let running: Bool = CyberfallWallStep(groundClear, timeDelta);
-  CyberfallShadowSystem.Get(scriptInterface.GetGame()).Compare(scriptInterface.GetGame(), shadowIn, velocity, groundClear, timeDelta, running, CyberfallWallEnded(), CyberfallWallStarted(),
-    new Vector4(CyberfallWallVelocityX(), CyberfallWallVelocityY(), CyberfallWallVelocityZ(), 0.0));
+  let running: Bool = wall.Step(this.CyberfallGroundClear(scriptInterface, position), timeDelta);
   CyberfallInterruptReloadOnWall(stateContext, scriptInterface);
-  if CyberfallWallRefreshAirMoves() {
+  if wall.RefreshAirMoves() {
     stateContext.SetPermanentIntParameter(n"currentNumberOfJumps", 0, true);
     stateContext.SetPermanentIntParameter(n"currentNumberOfAirDodges", 0, true);
     stateContext.SetPermanentBoolParameter(n"disableAirDash", false, true);
   };
-  if !running && !wasRunning && CyberfallWallEnded() != 1 {
-    CyberfallWallAdvanceAir(timeDelta);
-    CyberfallShadowAdvance(scriptInterface.GetGame(), timeDelta);
+  if !running && !wasRunning && wall.Ended() != 1 {
+    wall.AdvanceAir(timeDelta);
     this.CyberfallApplyCameraRoll(scriptInterface, timeDelta);
     return;
   };
 
-  let wanted: Vector4 = new Vector4(CyberfallWallVelocityX(), CyberfallWallVelocityY(), CyberfallWallVelocityZ(), 0.0);
-  if CyberfallWallStarted() {
+  let wanted: Vector4 = wall.velocity;
+  if wall.Started() {
+    sys.NoteFlightEvent(0);
     CyberfallLog("run_start", "\"v_in\":" + CyberfallVec(velocity) + ",\"v_cmd\":" + CyberfallVec(wanted) + "," + CyberfallHost(stateContext, scriptInterface, timeDelta));
     CyberfallLogCommand(stateContext, 1, wanted);
   };
-  if CyberfallWallEnded() != 0 {
-    CyberfallLog("run_end", "\"cause\":" + IntToString(CyberfallWallEnded()) + ",\"v_in\":" + CyberfallVec(velocity) + ",\"v_cmd\":" + CyberfallVec(wanted) + "," + CyberfallHost(stateContext, scriptInterface, timeDelta));
-    if CyberfallWallEnded() == 1 {
+  if wall.Ended() != 0 {
+    CyberfallLog("run_end", "\"cause\":" + IntToString(wall.Ended()) + ",\"v_in\":" + CyberfallVec(velocity) + ",\"v_cmd\":" + CyberfallVec(wanted) + "," + CyberfallHost(stateContext, scriptInterface, timeDelta));
+    if wall.Ended() == 1 {
+      sys.NoteFlightEvent(1);
       CyberfallLogCommand(stateContext, 2, wanted);
     };
   };
@@ -219,9 +214,10 @@ private final func CyberfallWallUpdate(timeDelta: Float, stateContext: ref<State
 // Nearest wall at knee, chest and head height, to the sides and diagonally ahead,
 // and how many of those heights see it. Distance is measured straight out from the wall.
 @addMethod(LocomotionAirEvents)
-private final func CyberfallReadWall(scriptInterface: ref<StateGameScriptInterface>, position: Vector4, velocity: Vector4, running: Bool) -> Void {
+private final func CyberfallReadWall(scriptInterface: ref<StateGameScriptInterface>, position: Vector4, velocity: Vector4, reading: ref<CfReading>) -> Void {
   let radius: Float = 0.40;
-  let reach: Float = radius + CyberfallWallStickDistance();
+  let k: ref<CyberfallK> = CyberfallWallOf(scriptInterface.GetGame()).k;
+  let reach: Float = radius + k.stickDistance;
   let queries: ref<SpatialQueriesSystem> = GameInstance.GetSpatialQueriesSystem(scriptInterface.owner.GetGame());
   let heights: array<Float>;
   let centre: Vector4;
@@ -233,14 +229,13 @@ private final func CyberfallReadWall(scriptInterface: ref<StateGameScriptInterfa
   let directions: array<Vector4>;
   let length: Float;
   let distance: Float;
-  let maxNormalZ: Float = CyberfallWallMaxNormalZ();
+  let maxNormalZ: Float = k.wallMaxNormalZ;
   let facings: array<Vector4>;
   let nearest: Float;
   let nearestFacing: Vector4;
   let seen: Int32 = 0;
   if Vector4.Length2D(velocity) < 0.01 {
-    CyberfallWallSetReading(false, 0.0, 0.0, 0.0, 0.0, 0);
-    CyberfallShadowReading(scriptInterface.GetGame(), false, 0.0, 0.0, 0.0, 0.0, 0);
+    CyberfallSetReading(reading, false, 0.0, 0.0, 0.0, 0.0, 0);
     return;
   };
   ArrayPush(directions, side);
@@ -271,8 +266,7 @@ private final func CyberfallReadWall(scriptInterface: ref<StateGameScriptInterfa
     ArrayPush(facings, nearestFacing);
   };
   if bestDistance >= 1000.0 {
-    CyberfallWallSetReading(false, 0.0, 0.0, 0.0, 0.0, 0);
-    CyberfallShadowReading(scriptInterface.GetGame(), false, 0.0, 0.0, 0.0, 0.0, 0);
+    CyberfallSetReading(reading, false, 0.0, 0.0, 0.0, 0.0, 0);
     return;
   };
   for facing in facings {
@@ -280,15 +274,14 @@ private final func CyberfallReadWall(scriptInterface: ref<StateGameScriptInterfa
       seen += 1;
     };
   };
-  CyberfallWallSetReading(true, best.normal.X, best.normal.Y, best.normal.Z, MaxF(bestDistance, 0.0), seen);
-  CyberfallShadowReading(scriptInterface.GetGame(), true, best.normal.X, best.normal.Y, best.normal.Z, MaxF(bestDistance, 0.0), seen);
+  CyberfallSetReading(reading, true, best.normal.X, best.normal.Y, best.normal.Z, MaxF(bestDistance, 0.0), seen);
 }
 
 @addMethod(LocomotionAirEvents)
 private final func CyberfallGroundClear(scriptInterface: ref<StateGameScriptInterface>, position: Vector4) -> Bool {
   let hit: TraceResult;
   let from: Vector4 = position + new Vector4(0.0, 0.0, 0.1, 0.0);
-  let to: Vector4 = position - new Vector4(0.0, 0.0, CyberfallWallGroundClearance(), 0.0);
+  let to: Vector4 = position - new Vector4(0.0, 0.0, CyberfallWallOf(scriptInterface.GetGame()).k.groundClearance, 0.0);
   return !GameInstance.GetSpatialQueriesSystem(scriptInterface.owner.GetGame()).SyncRaycastByCollisionGroup(from, to, n"Static", hit, true, false);
 }
 
@@ -316,6 +309,6 @@ private final func CyberfallApplyCameraRoll(scriptInterface: ref<StateGameScript
   if !IsDefined(player) {
     return;
   };
-  let roll: Float = Rad2Deg(CyberfallWallCameraRoll(timeDelta));
+  let roll: Float = Rad2Deg(CyberfallWallOf(scriptInterface.GetGame()).CameraRoll(timeDelta));
   player.GetFPPCameraComponent().SetLocalOrientation(CyberfallRollQuat(roll));
 }

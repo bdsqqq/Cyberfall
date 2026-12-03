@@ -1,0 +1,128 @@
+// CyberfallSystem: the one owner of Cyberfall's state. The wall controller (CfWall), the slide
+// (CfSlide), the player's settings and the airborne flag live here; the locomotion wrappers in
+// Wallrun.reds, Slide.reds and WeaponGate.reds call into it. Nothing is mirrored anywhere else.
+
+public class CyberfallSystem extends ScriptableSystem {
+  public let wallEnabled: Bool = true;
+  public let needsPerk: Bool = true;
+  // Set on every air frame, cleared on landing: lets the log tell a landing from any ground-state enter.
+  public let airborne: Bool;
+  private let wall: ref<CfWall>;
+  private let slide: ref<CfSlide>;
+  // One flight: from leaving the ground to the next landing.
+  private let fT: Float;
+  private let fH0: Float;
+  private let fPeak: Float;
+  private let fDist: Float;
+  private let fRuns: Int32;
+  private let fKicks: Int32;
+  private let fDj: Int32;
+  private let fDash: Int32;
+
+  public static func Get(game: GameInstance) -> ref<CyberfallSystem> {
+    return GameInstance.GetScriptableSystemsContainer(game).Get(NameOf<CyberfallSystem>()) as CyberfallSystem;
+  }
+
+  private final func Ensure() -> Void {
+    if !IsDefined(this.wall) {
+      this.wall = new CfWall();
+      this.wall.Init(CyberfallDefaultK());
+      this.slide = new CfSlide();
+      this.slide.Init(CyberfallDefaultK());
+    };
+  }
+
+  public final func Wall() -> ref<CfWall> {
+    this.Ensure();
+    return this.wall;
+  }
+
+  public final func Slide() -> ref<CfSlide> {
+    this.Ensure();
+    return this.slide;
+  }
+
+  // The player's settings. Percentages are fractions here: 1.0 is Titanfall.
+  public final func SetSettings(wallEnabled: Bool, needsPerk: Bool, length: Float, speed: Float, kick: Float, tilt: Float, slideEnabled: Bool, slideSpeed: Float) -> Void {
+    this.Ensure();
+    this.wallEnabled = wallEnabled;
+    this.needsPerk = needsPerk;
+    this.wall.k = CyberfallDefaultK().Scaled(length, speed, kick, tilt);
+    this.slide.SetScale(CyberfallDefaultK(), slideSpeed);
+    this.slide.enabled = slideEnabled;
+    if !slideEnabled {
+      this.slide.End();
+    };
+    if !wallEnabled {
+      this.wall.Reset();
+    };
+    CyberfallLog("settings", "\"wall\":" + (wallEnabled ? "true" : "false") + ",\"needs_perk\":" + (needsPerk ? "true" : "false")
+      + ",\"length\":" + CyberfallF(length) + ",\"speed\":" + CyberfallF(speed) + ",\"kick\":" + CyberfallF(kick) + ",\"tilt\":" + CyberfallF(tilt)
+      + ",\"slide\":" + (slideEnabled ? "true" : "false") + ",\"slide_speed\":" + CyberfallF(slideSpeed)
+      + ",\"wall_speed_ms\":" + CyberfallF(this.wall.k.speed) + ",\"kick_out_ms\":" + CyberfallF(this.wall.k.kickOut));
+  }
+
+  public final func MayWallrun(scriptInterface: ref<StateGameScriptInterface>) -> Bool {
+    if !this.wallEnabled {
+      return false;
+    };
+    return !this.needsPerk || CyberfallHasAirDash(scriptInterface);
+  }
+
+  // Every air frame, with the game's velocity.
+  public final func NoteAirFrame(v: Vector4, dt: Float) -> Void {
+    let h: Float = CfFlatLen(v);
+    if !this.airborne {
+      this.airborne = true;
+      this.fT = 0.0;
+      this.fH0 = h;
+      this.fPeak = h;
+      this.fDist = 0.0;
+      this.fRuns = 0;
+      this.fKicks = 0;
+      this.fDj = 0;
+      this.fDash = 0;
+    };
+    this.fT += dt;
+    this.fDist += h * dt;
+    this.fPeak = MaxF(this.fPeak, h);
+  }
+
+  // kind: 0 run started, 1 kick, 2 double jump, 3 air dash.
+  public final func NoteFlightEvent(kind: Int32) -> Void {
+    if kind == 0 {
+      this.fRuns += 1;
+    };
+    if kind == 1 {
+      this.fKicks += 1;
+    };
+    if kind == 2 {
+      this.fDj += 1;
+    };
+    if kind == 3 {
+      this.fDash += 1;
+    };
+  }
+
+  // A real landing: V was in the air and is on the ground now. Plain hops are logged as the baseline.
+  public final func Landed(v: Vector4, landing: Int32, host: String) -> Void {
+    if !this.airborne {
+      return;
+    };
+    this.airborne = false;
+    CyberfallLog("land", "\"v\":" + CyberfallVec(v) + ",\"landing\":" + IntToString(landing) + "," + host);
+    if this.fT >= 0.3 || this.fRuns + this.fKicks + this.fDj + this.fDash > 0 {
+      CyberfallLog("flight_end", "\"air_time\":" + CyberfallF(this.fT) + ",\"h_takeoff\":" + CyberfallF(this.fH0) + ",\"h_peak\":" + CyberfallF(this.fPeak)
+        + ",\"h_landing\":" + CyberfallF(CfFlatLen(v)) + ",\"dist_h\":" + CyberfallF(this.fDist) + ",\"runs\":" + IntToString(this.fRuns)
+        + ",\"kicks\":" + IntToString(this.fKicks) + ",\"double_jumps\":" + IntToString(this.fDj) + ",\"air_dashes\":" + IntToString(this.fDash));
+    };
+  }
+}
+
+public func CyberfallWallOf(game: GameInstance) -> ref<CfWall> {
+  return CyberfallSystem.Get(game).Wall();
+}
+
+public func CyberfallSlideOf(game: GameInstance) -> ref<CfSlide> {
+  return CyberfallSystem.Get(game).Slide();
+}
