@@ -7,6 +7,7 @@ public class CyberfallSystem extends ScriptableSystem {
   public let needsPerk: Bool = true;
   // Set on every air frame, cleared on landing: lets the log tell a landing from any ground-state enter.
   public let airborne: Bool;
+  public let sensor: ref<CfSensorStats>;
   private let tweaks: ref<CyberfallTweaksStatus>;
   private let wall: ref<CfWall>;
   private let slide: ref<CfSlide>;
@@ -27,6 +28,7 @@ public class CyberfallSystem extends ScriptableSystem {
   private final func Ensure() -> Void {
     if !IsDefined(this.wall) {
       this.tweaks = new CyberfallTweaksStatus();
+      this.sensor = new CfSensorStats();
       this.wall = new CfWall();
       this.wall.Init(CyberfallDefaultK());
       this.slide = new CfSlide();

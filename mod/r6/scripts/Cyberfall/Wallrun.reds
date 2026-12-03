@@ -177,6 +177,7 @@ private final func CyberfallWallUpdate(timeDelta: Float, stateContext: ref<State
   wall.input.crouch = scriptInterface.IsActionJustPressed(n"Crouch") || scriptInterface.IsActionJustTapped(n"ToggleCrouch");
 
   let running: Bool = wall.Step(this.CyberfallGroundClear(scriptInterface, position), timeDelta);
+  CyberfallSensorCompare(sys, scriptInterface, position, velocity, wall.reading, wall);
   CyberfallInterruptReloadOnWall(stateContext, scriptInterface);
   if wall.RefreshAirMoves() {
     stateContext.SetPermanentIntParameter(n"currentNumberOfJumps", 0, true);
