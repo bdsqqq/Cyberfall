@@ -90,6 +90,7 @@ protected func OnEnter(stateContext: ref<StateContext>, scriptInterface: ref<Sta
 public func OnEnter(stateContext: ref<StateContext>, scriptInterface: ref<StateGameScriptInterface>) -> Void {
   wrappedMethod(stateContext, scriptInterface);
   if this.IsTouchingGround(scriptInterface) {
+    CyberfallLog("land", "\"v\":" + CyberfallVec(DefaultTransition.GetLinearVelocity(scriptInterface)) + ",\"landing\":" + IntToString(stateContext.GetIntParameter(n"LandingType", true)) + "," + CyberfallHost(stateContext, scriptInterface, 0.0));
     CyberfallWallTouchedGround();
   } else {
     CyberfallWallAirDash();
@@ -153,6 +154,8 @@ private final func CyberfallWallUpdate(timeDelta: Float, stateContext: ref<State
 
   let velocity: Vector4 = DefaultTransition.GetLinearVelocity(scriptInterface);
   let position: Vector4 = DefaultTransition.GetPlayerPosition(scriptInterface);
+  CyberfallLogSession(stateContext);
+  CyberfallLogSeen(stateContext, velocity);
   this.CyberfallReadWall(scriptInterface, position, velocity, wasRunning);
 
   let facing: Vector4 = scriptInterface.executionOwner.GetWorldForward();
@@ -185,6 +188,16 @@ private final func CyberfallWallUpdate(timeDelta: Float, stateContext: ref<State
   };
 
   let wanted: Vector4 = new Vector4(CyberfallWallVelocityX(), CyberfallWallVelocityY(), CyberfallWallVelocityZ(), 0.0);
+  if CyberfallWallStarted() {
+    CyberfallLog("run_start", "\"v_in\":" + CyberfallVec(velocity) + ",\"v_cmd\":" + CyberfallVec(wanted) + "," + CyberfallHost(stateContext, scriptInterface, timeDelta));
+    CyberfallLogCommand(stateContext, 1, wanted);
+  };
+  if CyberfallWallEnded() != 0 {
+    CyberfallLog("run_end", "\"cause\":" + IntToString(CyberfallWallEnded()) + ",\"v_in\":" + CyberfallVec(velocity) + ",\"v_cmd\":" + CyberfallVec(wanted) + "," + CyberfallHost(stateContext, scriptInterface, timeDelta));
+    if CyberfallWallEnded() == 1 {
+      CyberfallLogCommand(stateContext, 2, wanted);
+    };
+  };
   CyberfallApplyImpulse(stateContext, wanted - velocity);
   if running {
     this.CyberfallGravityOff(stateContext);
