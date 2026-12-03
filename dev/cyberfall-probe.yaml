@@ -1,0 +1,49 @@
+# DEV ONLY, never part of the shipped mod. Adds a `cyberfallProbe` state to the player's Locomotion
+# state machine to test whether TweakXL-defined states are honoured (docs/probe.md). To use it, copy
+# this file into r6/tweaks/Cyberfall/ next to pilot.yaml; delete it afterwards.
+# TweakXL does not inherit free groups, so every flat the state needs is written out here
+# (from baseState, baseLocomotionState and locomotionAir in the vanilla tweak dump).
+
+playerStateMachineDefinitions.Locomotion.states:
+  - !append-once cyberfallProbe
+
+# fall may enter the probe; its EnterCondition (CyberfallProbeDecisions) decides.
+playerStateMachineLocomotion.fall.transitionTo:
+  - !append-once cyberfallProbe
+playerStateMachineLocomotion.fall.transitionCondition:
+  - !append ""
+
+playerStateMachineLocomotion.cyberfallProbe.stateType: Locomotion_Air
+playerStateMachineLocomotion.cyberfallProbe.stateBodyClassName: LocomotionSimple
+playerStateMachineLocomotion.cyberfallProbe.scriptedDecisionsClassName: CyberfallProbeDecisions
+playerStateMachineLocomotion.cyberfallProbe.scriptedEventsClassName: CyberfallProbeEvents
+playerStateMachineLocomotion.cyberfallProbe.alias:
+  { $type: "array:CName", $value: [ "" ] }
+playerStateMachineLocomotion.cyberfallProbe.hasEnterCondition: true
+playerStateMachineLocomotion.cyberfallProbe.hasExitCondition: false
+playerStateMachineLocomotion.cyberfallProbe.hasOnEnter: true
+playerStateMachineLocomotion.cyberfallProbe.hasOnExit: true
+playerStateMachineLocomotion.cyberfallProbe.hasOnUpdate: true
+playerStateMachineLocomotion.cyberfallProbe.hasInternalEnterCondition: true
+playerStateMachineLocomotion.cyberfallProbe.onEnterCameraParamsName: Default
+playerStateMachineLocomotion.cyberfallProbe.upwardsGravity: -16.0
+playerStateMachineLocomotion.cyberfallProbe.downwardsGravity: -16.0
+playerStateMachineLocomotion.cyberfallProbe.defaultGravity: -16.0
+playerStateMachineLocomotion.cyberfallProbe.capsuleHeight: 1.8
+playerStateMachineLocomotion.cyberfallProbe.capsuleRadius: 0.4
+playerStateMachineLocomotion.cyberfallProbe.collisionFilterPresetName: Player Collision
+playerStateMachineLocomotion.cyberfallProbe.regularLandingHeight: 0.2
+playerStateMachineLocomotion.cyberfallProbe.safeLandingHeight: 1.0
+playerStateMachineLocomotion.cyberfallProbe.hardLandingHeight: 5.0
+playerStateMachineLocomotion.cyberfallProbe.veryHardLandingHeight: 10.0
+playerStateMachineLocomotion.cyberfallProbe.deathLanding: 20.0
+playerStateMachineLocomotion.cyberfallProbe.minFallHeightToConsiderInputToggles: 0.1
+playerStateMachineLocomotion.cyberfallProbe.numberOfMultiJumps: 1
+playerStateMachineLocomotion.cyberfallProbe.transitionTo:
+  { $type: "array:String", $value: [ "regularLand", "hardLand", "veryHardLand", "deathLand", "fall" ] }
+playerStateMachineLocomotion.cyberfallProbe.transitionCondition:
+  { $type: "array:String", $value: [ "=", "=", "=", "=", "ToFall" ] }
+
+# The stat group the base class applies for a state named cyberfallProbe.
+PlayerLocomotion.player_locomotion_data_CyberfallProbe:
+  $base: PlayerLocomotion.player_locomotion_data_Fall
