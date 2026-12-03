@@ -1,0 +1,21 @@
+name: check
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: pilot-core tests
+        run: cargo test --locked --no-fail-fast -p pilot-core -p pilot-tuning -p replay
+      - name: package
+        run: |
+          cd mod
+          zip -r ../cyberfall.zip r6
+          unzip -l ../cyberfall.zip | tail -3
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cyberfall
+          path: cyberfall.zip

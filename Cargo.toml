@@ -1,7 +1,6 @@
 [workspace]
-exclude = ["crates/cyberfall-plugin"]
 resolver = "2"
-members = ["crates/pilot-core", "crates/pilot-tuning", "crates/world-parry", "crates/gym", "crates/replay", "crates/cyberfall-bridge"]
+members = ["crates/pilot-core", "crates/pilot-tuning", "crates/world-parry", "crates/gym", "crates/replay"]
 
 [workspace.package]
 edition = "2021"
