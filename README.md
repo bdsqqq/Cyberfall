@@ -1,31 +1,25 @@
 # Cyberfall (fork)
 
-Unofficial fork of [PhlompfDev/Cyberfall](https://github.com/PhlompfDev/Cyberfall) 2.0: Titanfall 2 wallrunning and sliding for Cyberpunk 2077. Upstream has no licence, so no releases here. CI builds the plugin DLL as an artifact (`cyberfall_plugin.dll`, rename to `cyberfall.dll`).
+Unofficial fork of [PhlompfDev/Cyberfall](https://github.com/PhlompfDev/Cyberfall) 2.0: Titanfall 2 wallrunning, wall kicks and a momentum slide for Cyberpunk 2077. Upstream has no licence, so no releases here. Pure redscript and TweakXL, no DLL.
 
-Needs RED4ext, redscript, TweakXL, Codeware. Settings: Mod Settings (`mod/r6/scripts/CyberfallLocal`) or upstream's CET menu, not both.
+Needs redscript, TweakXL and Mod Settings. Install: copy `mod/r6` into the game folder.
 
-## Changes from upstream
+## What it does
 
-- Wall friction: speed above the goal decays at 4/s.
-- Stick sets the run: forward holds the goal, neutral or into-wall bleeds to zero, back brakes 2x, away drops you.
-- Kicks follow move input, not look. Pressing into the wall takes `172 x dot^2` u/s off the push-off.
-- Into-wall speed is lost on entry. Speed holding is capped at the goal.
-- Gravity returns after 1.5 s. Walls bending past cos 0.8 let go. A wall stays blocked until you land.
-- Only starting a run refreshes double jump and air dash, not touching a wall.
-- Shooting on a wall needs Dexterity, reloading needs Reload Mania (`WeaponGate.reds`). A reload in progress is cut off.
-- Mod Settings page for all Cyberfall settings, plus optional Dark Future stamina costs on wallruns (`CyberfallLocal`).
-- Wall glue 1.5 to 0.75 m/s, lost-wall grace 0.2 to 0.1 s (estimates).
+- Wall friction toward a goal speed; the stick sets the run (forward holds it, neutral or into the wall bleeds it, back brakes, away drops you).
+- Kicks follow the move input, not the look. Pressing into the wall weakens the kick.
+- Gravity returns after 1.5 s; walls bending away let go; a wall stays blocked until you land.
+- Only starting a run refreshes double jump and air dash.
+- Shooting on a wall needs Dexterity, reloading needs Reload Mania.
+- Landing slides, with Titanfall's decay.
+- Mod Settings: wallrunning, requires Air Dash, speed %, camera tilt, momentum slide. Wallruns and kicks charge stamina costs, so Dark Future applies.
 
-Unchanged: kick speeds, 1.75 s limit, 9.4 m/s goal, camera tilt.
+## Layout
 
-## Sources
+`mod/r6/scripts/Cyberfall` the controller (`Pilot*.reds`), the game hooks, `Tweaks.reds` loader. `mod/r6/tweaks/Cyberfall/pilot.yaml` every number, with sources. `crates/` the Titanfall reference simulation and its tests. `docs/` the rewrite log, probe and sensor notes. `dev/` the state probe, never shipped.
 
-[zweek's wallkick video](https://youtu.be/Vk_RaEgux2Q), Respawn player settings and convars, 5xp/parkour. The 2x brake is a guess.
+Tags: `plugin-final` the last build with the Rust plugin; `rust-oracle` regenerates `Golden.reds` and `Constants.reds`.
 
 ## Status
 
-251 tests pass; the scripts compile against 2.5. Not yet run in game.
-
-## Layout and building
-
-`mod/` game files, `crates/` plugin, bridge and movement core, `tuning/pilot.toml` every number, `docs/` hooks and sources. Needs Rust, CMake, LLVM. `cargo test`; `scripts/install-dev.ps1` builds and installs.
+Compiles against the 2.5 scripts; the controller matched the old plugin over 6900 wall frames in game. The no-DLL build, the yaml loader, the contact sensor and the probe have not run in game. Event log: `CFEV` lines in CET's `gamelog.log` (`tools/extract-log`). Checks: `cargo test -p pilot-core -p pilot-tuning -p replay`, `tools/check-tweaks`.
