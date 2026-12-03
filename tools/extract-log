@@ -1,4 +1,4 @@
 #!/bin/sh
 # Pull Cyberfall event lines out of game logs into JSONL: tools/extract-log LOGFILE... > events.jsonl
-# Lines look like `[...] CFEV {"ev":...}`; the first `session` line shows which log they landed in.
+# Lines look like `[...] CFEV {"ev":...}`. They land in bin/x64/plugins/cyber_engine_tweaks/gamelog.log.
 grep -h 'CFEV {' "$@" | sed 's/^.*CFEV //'
