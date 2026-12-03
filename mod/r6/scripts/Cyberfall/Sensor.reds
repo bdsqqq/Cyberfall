@@ -19,16 +19,22 @@ public class CfSensorStats {
   public let startsWithContact: Int32;
   public let sinceStart: Int32;
   public let wasRunning: Bool;
+  public let usableNormals: Int32;
+  public let normalAgree: Int32;
+  public let minNormalDot: Float;
 }
 
 // What the collision report says about a wall, as the controller would read it.
-public func CyberfallContactReading(scriptInterface: ref<StateGameScriptInterface>, position: Vector4, velocity: Vector4, lastNormal: Vector4, k: ref<CyberfallK>, out hitCount: Int32, out wallHits: Int32) -> ref<CfReading> {
+public func CyberfallContactReading(scriptInterface: ref<StateGameScriptInterface>, position: Vector4, velocity: Vector4, lastNormal: Vector4, k: ref<CyberfallK>, out hitCount: Int32, out wallHits: Int32, out usableNormals: Int32, out agree: Int32, out minDot: Float) -> ref<CfReading> {
   let reading: ref<CfReading> = new CfReading();
   reading.has = false;
   reading.normal = CfV(0.0, 0.0, 0.0);
   let hits: array<ControllerHit> = scriptInterface.GetCollisionReport();
   hitCount = ArraySize(hits);
   wallHits = 0;
+  usableNormals = 0;
+  agree = 0;
+  minDot = 1.0;
   let radius: Float = 0.40;
   let centre: Vector4 = position + new Vector4(0.0, 0.0, 0.9, 0.0);
   let bestScore: Float = -1000.0;
@@ -38,6 +44,16 @@ public func CyberfallContactReading(scriptInterface: ref<StateGameScriptInterfac
   while i < hitCount {
     let rel: Float = hits[i].worldPos.Z - position.Z;
     let n: Vector4 = hits[i].worldNormal;
+    // Vanilla never reads worldNormal; it rebuilds the direction from worldPos. Count how often the two agree.
+    if CfDot(n, n) >= 0.25 && rel > 0.3 && rel < 1.7 {
+      let derived: Vector4 = Vector4.Normalize2D(centre - hits[i].worldPos);
+      let d: Float = Vector4.Dot2D(Vector4.Normalize2D(n), derived);
+      usableNormals += 1;
+      minDot = MinF(minDot, d);
+      if d >= 0.9 {
+        agree += 1;
+      };
+    };
     if CfDot(n, n) < 0.25 {
       // No usable normal in the report: face the hit from the player's centre.
       n = Vector4.Normalize2D(centre - hits[i].worldPos);
@@ -86,7 +102,15 @@ public func CyberfallSensorCompare(sys: ref<CyberfallSystem>, scriptInterface: r
   let k: ref<CyberfallK> = wall.k;
   let hitCount: Int32;
   let wallHits: Int32;
-  let contact: ref<CfReading> = CyberfallContactReading(scriptInterface, position, velocity, wall.state.running ? wall.state.normal : wall.state.lastNormal, k, hitCount, wallHits);
+  let usable: Int32;
+  let agree: Int32;
+  let nd: Float;
+  let contact: ref<CfReading> = CyberfallContactReading(scriptInterface, position, velocity, wall.state.running ? wall.state.normal : wall.state.lastNormal, k, hitCount, wallHits, usable, agree, nd);
+  st.usableNormals += usable;
+  st.normalAgree += agree;
+  if usable > 0 {
+    st.minNormalDot = st.usableNormals == usable ? nd : MinF(st.minNormalDot, nd);
+  };
   if contact.has {
     contact.heights = CyberfallContactHeights(scriptInterface, position, contact.normal, k);
   };
@@ -151,6 +175,6 @@ public func CyberfallSensorCompare(sys: ref<CyberfallSystem>, scriptInterface: r
     CyberfallLog("sensor_sum", "\"frames\":" + IntToString(st.frames) + ",\"report_nonempty\":" + IntToString(st.reportsNonEmpty) + ",\"ray_wall\":" + IntToString(st.rayWall)
       + ",\"contact_wall\":" + IntToString(st.contactWall) + ",\"compared\":" + IntToString(st.compared) + ",\"has_mismatch\":" + IntToString(st.hasMismatch)
       + ",\"normal_mismatch\":" + IntToString(st.normalMismatch) + ",\"heights_mismatch\":" + IntToString(st.heightsMismatch) + ",\"diffs\":" + IntToString(st.diffs)
-      + ",\"min_dot\":" + CyberfallF(st.minDot) + ",\"run_starts\":" + IntToString(st.startsSeen) + ",\"starts_with_contact_in_2\":" + IntToString(st.startsWithContact));
+      + ",\"min_dot\":" + CyberfallF(st.minDot) + ",\"world_normals\":" + IntToString(st.usableNormals) + ",\"world_normals_agree\":" + IntToString(st.normalAgree) + ",\"world_normal_min_dot\":" + CyberfallF(st.minNormalDot) + ",\"run_starts\":" + IntToString(st.startsSeen) + ",\"starts_with_contact_in_2\":" + IntToString(st.startsWithContact));
   };
 }
