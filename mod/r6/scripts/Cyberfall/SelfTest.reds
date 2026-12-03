@@ -1,6 +1,19 @@
 // Replays the cases in Golden.reds (produced by the Rust controller) through the redscript port.
 // Run once per session from CyberfallLogSession; the result is one `selftest` log line.
 
+// The old four-percentage scaling, kept only to replay the golden scenarios generated with it.
+public func CfScaledForTest(base: ref<CyberfallK>, length: Float, speed: Float, kick: Float, tilt: Float) -> ref<CyberfallK> {
+  let k: ref<CyberfallK> = base.Copy();
+  let kickScale: Float = ClampF(kick, 0.25, 2.0);
+  k.timeLimit = base.timeLimit * ClampF(length, 0.25, 2.0);
+  k.speed = base.speed * ClampF(speed, 0.25, 2.0);
+  k.kickOut = base.kickOut * kickScale;
+  k.kickUp = base.kickUp * kickScale;
+  k.kickAlong = base.kickAlong * kickScale;
+  k.rollDeg = base.rollDeg * ClampF(tilt, 0.0, 2.0);
+  return k;
+}
+
 public class CfTally {
   public let pass: Int32;
   public let fail: Int32;
@@ -81,7 +94,7 @@ public func CyberfallSelfTest() -> String {
   while si < ArraySize(scenarios) {
     let s: array<array<Float>> = scenarios[si];
     let wall: ref<CfWall> = new CfWall();
-    wall.Init(k.Scaled(s[0][3], s[0][4], s[0][5], s[0][6]));
+    wall.Init(CfScaledForTest(k, s[0][3], s[0][4], s[0][5], s[0][6]));
     wall.velocity = CfV(s[0][0], s[0][1], s[0][2]);
     let fi: Int32 = 1;
     while fi < ArraySize(s) {

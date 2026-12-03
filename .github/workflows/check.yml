@@ -10,6 +10,8 @@ jobs:
       - uses: actions/checkout@v4
       - name: pilot-core tests
         run: cargo test --locked --no-fail-fast -p pilot-core -p pilot-tuning -p replay
+      - name: tweaks match the loader and the frozen constants
+        run: node tools/check-tweaks
       - name: package
         run: |
           cd mod

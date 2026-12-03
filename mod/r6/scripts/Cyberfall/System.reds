@@ -7,6 +7,7 @@ public class CyberfallSystem extends ScriptableSystem {
   public let needsPerk: Bool = true;
   // Set on every air frame, cleared on landing: lets the log tell a landing from any ground-state enter.
   public let airborne: Bool;
+  private let tweaks: ref<CyberfallTweaksStatus>;
   private let wall: ref<CfWall>;
   private let slide: ref<CfSlide>;
   // One flight: from leaving the ground to the next landing.
@@ -25,6 +26,7 @@ public class CyberfallSystem extends ScriptableSystem {
 
   private final func Ensure() -> Void {
     if !IsDefined(this.wall) {
+      this.tweaks = new CyberfallTweaksStatus();
       this.wall = new CfWall();
       this.wall.Init(CyberfallDefaultK());
       this.slide = new CfSlide();
@@ -43,12 +45,14 @@ public class CyberfallSystem extends ScriptableSystem {
   }
 
   // The player's settings. Percentages are fractions here: 1.0 is Titanfall.
-  public final func SetSettings(wallEnabled: Bool, needsPerk: Bool, length: Float, speed: Float, kick: Float, tilt: Float, slideEnabled: Bool, slideSpeed: Float) -> Void {
+  public final func SetSettings(wallEnabled: Bool, needsPerk: Bool, speed: Float, tilt: Float, slideEnabled: Bool) -> Void {
     this.Ensure();
     this.wallEnabled = wallEnabled;
     this.needsPerk = needsPerk;
-    this.wall.k = CyberfallDefaultK().Scaled(length, speed, kick, tilt);
-    this.slide.SetScale(CyberfallDefaultK(), slideSpeed);
+    // Read again on every change: the tweak flats may not have been loaded the first time.
+    let k: ref<CyberfallK> = CyberfallScaleK(CyberfallBaseK(this.tweaks), speed, tilt);
+    this.wall.k = k;
+    this.slide.k = k;
     this.slide.enabled = slideEnabled;
     if !slideEnabled {
       this.slide.End();
@@ -57,9 +61,14 @@ public class CyberfallSystem extends ScriptableSystem {
       this.wall.Reset();
     };
     CyberfallLog("settings", "\"wall\":" + (wallEnabled ? "true" : "false") + ",\"needs_perk\":" + (needsPerk ? "true" : "false")
-      + ",\"length\":" + CyberfallF(length) + ",\"speed\":" + CyberfallF(speed) + ",\"kick\":" + CyberfallF(kick) + ",\"tilt\":" + CyberfallF(tilt)
-      + ",\"slide\":" + (slideEnabled ? "true" : "false") + ",\"slide_speed\":" + CyberfallF(slideSpeed)
-      + ",\"wall_speed_ms\":" + CyberfallF(this.wall.k.speed) + ",\"kick_out_ms\":" + CyberfallF(this.wall.k.kickOut));
+      + ",\"speed\":" + CyberfallF(speed) + ",\"tilt\":" + CyberfallF(tilt) + ",\"slide\":" + (slideEnabled ? "true" : "false")
+      + ",\"wall_speed_ms\":" + CyberfallF(k.speed) + ",\"kick_out_ms\":" + CyberfallF(k.kickOut) + ",\"kick_up_ms\":" + CyberfallF(k.kickUp)
+      + ",\"tweaks\":\"" + this.tweaks.Line() + "\",\"tweaks_vs_builtin\":" + CyberfallF(CyberfallKDiff(k, CyberfallScaleK(CyberfallDefaultK(), speed, tilt))));
+  }
+
+  public final func TweaksLine() -> String {
+    this.Ensure();
+    return this.tweaks.Line();
   }
 
   public final func MayWallrun(scriptInterface: ref<StateGameScriptInterface>) -> Bool {

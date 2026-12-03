@@ -1,0 +1,60 @@
+# Cyberfall tuning, the single source of truth. TweakXL flats; the scripts read every key (Tweaks.reds).
+# tf.*   Titanfall 2 values in its own units (1 unit = host.metresPerUnit metres), with their source.
+# est.*  values in metres and seconds that no Titanfall source gives: recordings or estimates.
+# host.* Cyberpunk-side adapters.
+# The player's speed and camera-tilt percentages live in Mod Settings, not here.
+# If any key can't be read, the scripts use their built-in defaults whole (logged as tweaks=missing).
+
+# --- tf: Respawn player settings and engine convars (pilot_mp.set), community measurements
+Cyberfall.tf.wallrunJumpOutwardSpeed: 205.0   # tf2-settings, u/s
+Cyberfall.tf.wallrunJumpUpSpeed: 230.0        # tf2-settings, u/s
+Cyberfall.tf.wallrunJumpInputDirSpeed: 80.0   # tf2-settings, u/s along the stick
+Cyberfall.tf.wallrunJumpInwardSpeed: 172.0    # published (zweek, 20:33), u/s, times dot^2 when the stick points into the wall
+Cyberfall.tf.wallrunTimeLimit: 1.75           # tf2-settings, s
+Cyberfall.tf.wallrunSlipStartTime: 1.5        # tf2-settings (convar), s
+Cyberfall.tf.wallrunAngleChangeMinCos: 0.8    # tf2-settings (convar)
+Cyberfall.tf.wallrunFriction: 4.0             # published (5xp/parkour; zweek's 0.0667 per frame at 60 fps), per s
+Cyberfall.tf.wallrunSameWallDelay: 1000.0     # published: a wall stays blocked until you land, s
+Cyberfall.tf.wallrunDetachDot: 0.7071         # published (zweek: four 90 degree input sectors)
+Cyberfall.tf.slideDecel: 50.0                 # tf2-settings (slidedecel), u/s^2
+Cyberfall.tf.slideVelocityDecay: 0.7          # tf2-settings (slidevelocitydecay), ratio per s, used as -ln(0.7)
+
+# --- est: metres and seconds
+Cyberfall.est.wallrunSpeed: 9.398             # telemetry wallrun (top speed)
+Cyberfall.est.wallrunAccelRate: 3.6           # telemetry wallrun, per s
+Cyberfall.est.wallrunMinSpeed: 3.0            # estimate: along-wall speed needed to start
+Cyberfall.est.wallrunMaxAwaySpeed: 1.0        # estimate: moving away faster than this won't start a run
+Cyberfall.est.wallrunVerticalDamping: 5.5     # telemetry wallrun
+Cyberfall.est.wallrunSinkRamp: 2.794          # telemetry wallrun
+Cyberfall.est.wallrunLift: 1.397              # telemetry wallrun
+Cyberfall.est.wallrunEntryUpSpeed: 6.35       # telemetry wallrun
+Cyberfall.est.wallrunBrakeScale: 2.0          # estimate: pushing back brakes this much harder than a neutral stick
+Cyberfall.est.wallrunSameWallDot: 0.9         # estimate
+Cyberfall.est.wallrunStallSpeed: 1.5          # estimate
+Cyberfall.est.wallFallOffPush: 1.778          # telemetry wallrun
+Cyberfall.est.wallMaxNormalZ: 0.2             # estimate: a surface is a wall below this |normal.z|
+Cyberfall.est.groundClearance: 0.5            # estimate
+Cyberfall.est.rollDeg: 15.0                   # estimate: camera lean
+Cyberfall.est.rollRateDeg: 120.0              # estimate
+Cyberfall.est.maxWallDt: 0.0333               # host: longest slice the controller steps at once, s
+Cyberfall.est.gravity: 15.24                  # telemetry jump
+Cyberfall.est.airWishCap: 1.524               # telemetry air-strafe
+Cyberfall.est.maxSlopeDeg: 45.0               # estimate
+Cyberfall.est.slideBoostSpeed: 3.81           # telemetry slide-hop
+Cyberfall.est.slideBoostMax: 10.16            # telemetry slide, slide-hop
+Cyberfall.est.slideBoostCooldown: 2.0         # estimate, s
+Cyberfall.est.slideSteerAccel: 3.0            # estimate
+Cyberfall.est.slideExitSpeed: 3.2258          # telemetry slide
+Cyberfall.est.slideEntrySpeed: 4.5            # estimate: Cyberpunk's own minSpeedToEnter, m/s
+Cyberfall.est.slideCrouchWindow: 0.25         # estimate: a crouch this long before touchdown still slides, s
+
+# --- host
+Cyberfall.host.metresPerUnit: 0.0254          # 1 Titanfall unit = 1 inch
+Cyberfall.host.launchScale: 1.0               # 1.0247 = sqrt(16 / 15.24) restores Titanfall apex heights on kicks
+Cyberfall.host.sensorReach: 0.3               # how far a wall can drift before a run ends, m
+Cyberfall.host.grabDistance: 0.10             # how close a wall must be to grab it, m
+Cyberfall.host.lostWallGrace: 0.1             # a run survives a gap in the wall this long, s
+Cyberfall.host.lateKickWindow: 0.2            # jump this soon after a run ended still kicks, s
+Cyberfall.host.glueSpeed: 0.75                # m/s pushed into the wall while running
+Cyberfall.host.entryKeep: 0.0                 # share of into-wall speed turned along the wall on entry
+Cyberfall.host.minHeights: 2.0                # of 3 probe heights that must see a wall

@@ -29,12 +29,12 @@ public func CyberfallHost(stateContext: ref<StateContext>, scriptInterface: ref<
 }
 
 // First call of a session: identifies the build and, by where it lands, the log channel.
-public func CyberfallLogSession(stateContext: ref<StateContext>) -> Void {
+public func CyberfallLogSession(stateContext: ref<StateContext>, tweaks: String) -> Void {
   if stateContext.GetBoolParameter(n"cyberfallSessionLogged", true) {
     return;
   };
   stateContext.SetPermanentBoolParameter(n"cyberfallSessionLogged", true, true);
-  CyberfallLog("session", "\"build\":\"script-log-v2\"");
+  CyberfallLog("session", "\"build\":\"no-dll\",\"tweaks\":\"" + tweaks + "\"");
   CyberfallLog("selftest", CyberfallSelfTest());
 }
 

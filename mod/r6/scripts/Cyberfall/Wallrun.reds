@@ -163,7 +163,7 @@ private final func CyberfallWallUpdate(timeDelta: Float, stateContext: ref<State
 
   let velocity: Vector4 = DefaultTransition.GetLinearVelocity(scriptInterface);
   let position: Vector4 = DefaultTransition.GetPlayerPosition(scriptInterface);
-  CyberfallLogSession(stateContext);
+  CyberfallLogSession(stateContext, sys.TweaksLine());
   CyberfallLogSeen(stateContext, velocity);
   this.CyberfallReadWall(scriptInterface, position, velocity, wall.reading);
 

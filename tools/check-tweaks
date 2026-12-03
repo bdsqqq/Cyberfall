@@ -1,0 +1,44 @@
+#!/usr/bin/env node
+// Checks that pilot.yaml and the loader (Tweaks.reds) name the same keys, and that the yaml
+// still reproduces the frozen constants in Constants.reds. No dependencies: node only.
+const fs = require("fs");
+const y = {};
+for (const l of fs.readFileSync("mod/r6/tweaks/Cyberfall/pilot.yaml", "utf8").split("\n")) {
+  const m = l.match(/^Cyberfall\.([\w.]+):\s*([-0-9.eE]+)/);
+  if (m) y[m[1]] = +m[2];
+}
+const used = new Set((fs.readFileSync("mod/r6/scripts/Cyberfall/Tweaks.reds", "utf8").match(/r\.F\("([\w.]+)"\)/g) || []).map((s) => s.slice(5, -2)));
+const unread = Object.keys(y).filter((k) => !used.has(k));
+const unknown = [...used].filter((k) => !(k in y));
+let bad = unread.length + unknown.length;
+if (unread.length) console.log("yaml keys never read:", unread.join(", "));
+if (unknown.length) console.log("read but not in the yaml:", unknown.join(", "));
+const c = {};
+for (const l of fs.readFileSync("mod/r6/scripts/Cyberfall/Constants.reds", "utf8").split("\n")) {
+  const m = l.match(/k\.(\w+) = ([-0-9.eE]+);/);
+  if (m) c[m[1]] = +m[2];
+}
+const m = y["host.metresPerUnit"], L = y["host.launchScale"];
+const want = {
+  wallMaxNormalZ: y["est.wallMaxNormalZ"], minSpeed: y["est.wallrunMinSpeed"], maxAwaySpeed: y["est.wallrunMaxAwaySpeed"], speed: y["est.wallrunSpeed"],
+  accelRate: y["est.wallrunAccelRate"], timeLimit: y["tf.wallrunTimeLimit"], stickDistance: y["host.sensorReach"], grabDistance: y["host.grabDistance"],
+  entryUpSpeed: y["est.wallrunEntryUpSpeed"], sameWallDelay: y["tf.wallrunSameWallDelay"], sameWallDot: y["est.wallrunSameWallDot"], friction: y["tf.wallrunFriction"],
+  brakeScale: y["est.wallrunBrakeScale"], slipStart: y["tf.wallrunSlipStartTime"], sinkRamp: y["est.wallrunSinkRamp"], lift: y["est.wallrunLift"],
+  verticalDamping: y["est.wallrunVerticalDamping"], gravity: y["est.gravity"], angleChangeMinCos: y["tf.wallrunAngleChangeMinCos"], detachDot: y["tf.wallrunDetachDot"],
+  stallSpeed: y["est.wallrunStallSpeed"], kickOut: y["tf.wallrunJumpOutwardSpeed"] * m * L, kickUp: y["tf.wallrunJumpUpSpeed"] * m * L,
+  kickAlong: y["tf.wallrunJumpInputDirSpeed"] * m * L, kickIn: y["tf.wallrunJumpInwardSpeed"] * m * L, fallOffPush: y["est.wallFallOffPush"],
+  rollDeg: y["est.rollDeg"], rollRateDeg: y["est.rollRateDeg"], maxWallDt: y["est.maxWallDt"], glue: y["host.glueSpeed"], lostGrace: y["host.lostWallGrace"],
+  entryKeep: y["host.entryKeep"], minHeights: y["host.minHeights"], lateKickWindow: y["host.lateKickWindow"], groundClearance: y["est.groundClearance"],
+  slideDecel: y["tf.slideDecel"] * m, slideDecayRate: -Math.log(y["tf.slideVelocityDecay"]), slideBoostSpeed: y["est.slideBoostSpeed"],
+  slideBoostMax: y["est.slideBoostMax"], slideBoostCooldown: y["est.slideBoostCooldown"], slideSteerAccel: y["est.slideSteerAccel"],
+  slideExitSpeed: y["est.slideExitSpeed"], slideEntrySpeed: y["est.slideEntrySpeed"], slideCrouchWindow: y["est.slideCrouchWindow"],
+  airWishCap: y["est.airWishCap"], maxSlopeCos: Math.cos((y["est.maxSlopeDeg"] * Math.PI) / 180),
+};
+for (const k of Object.keys(c)) if (!(k in want)) { console.log("Constants.reds field the yaml does not cover:", k); bad++; }
+for (const k of Object.keys(want)) {
+  if (c[k] === undefined) { console.log("missing in Constants.reds:", k); bad++; continue; }
+  const rel = Math.abs(want[k] - c[k]) / Math.max(1, Math.abs(c[k]));
+  if (rel > 2e-3) { console.log(`${k}: yaml gives ${want[k]}, frozen ${c[k]}`); bad++; }
+}
+console.log(`${Object.keys(want).length} constants compared, ${bad} problems`);
+process.exit(bad ? 1 : 0);

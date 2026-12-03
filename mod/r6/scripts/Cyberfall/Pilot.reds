@@ -103,19 +103,6 @@ public class CyberfallK {
     k.maxSlopeCos = this.maxSlopeCos;
     return k;
   }
-
-  // The player's percentages (1.0 is Titanfall), clamped like the Rust settings.
-  public final func Scaled(length: Float, speed: Float, kick: Float, tilt: Float) -> ref<CyberfallK> {
-    let k: ref<CyberfallK> = this.Copy();
-    let kickScale: Float = ClampF(kick, 0.25, 2.0);
-    k.timeLimit = this.timeLimit * ClampF(length, 0.25, 2.0);
-    k.speed = this.speed * ClampF(speed, 0.25, 2.0);
-    k.kickOut = this.kickOut * kickScale;
-    k.kickUp = this.kickUp * kickScale;
-    k.kickAlong = this.kickAlong * kickScale;
-    k.rollDeg = this.rollDeg * ClampF(tilt, 0.0, 2.0);
-    return k;
-  }
 }
 
 // ---- vector helpers (3D, w ignored) ----
