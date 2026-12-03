@@ -38,5 +38,16 @@ public func CyberfallDefaultK() -> ref<CyberfallK> {
   k.minHeights = 2.000000000;
   k.lateKickWindow = 0.200000003;
   k.groundClearance = 0.500000000;
+  k.slideDecel = 1.269999981;
+  k.slideDecayRate = 0.356700003;
+  k.slideBoostSpeed = 3.809999943;
+  k.slideBoostMax = 10.159999847;
+  k.slideBoostCooldown = 2.000000000;
+  k.slideSteerAccel = 3.000000000;
+  k.slideExitSpeed = 3.225800037;
+  k.slideEntrySpeed = 4.500000000;
+  k.slideCrouchWindow = 0.250000000;
+  k.airWishCap = 1.524000049;
+  k.maxSlopeCos = 0.707106769;
   return k;
 }

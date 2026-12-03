@@ -3,6 +3,10 @@
 
 public class CyberfallShadowSystem extends ScriptableSystem {
   private let wall: ref<CfWall>;
+  private let slide: ref<CfSlide>;
+  private let slideFrames: Int32;
+  private let slideDiffs: Int32;
+  private let slideWorst: Float;
   private let frames: Int32;
   private let diffs: Int32;
   private let worst: Float;
@@ -19,9 +23,36 @@ public class CyberfallShadowSystem extends ScriptableSystem {
     return this.wall;
   }
 
+  public final func Slide() -> ref<CfSlide> {
+    if !IsDefined(this.slide) {
+      this.slide = new CfSlide();
+      this.slide.Init(CyberfallDefaultK());
+    };
+    return this.slide;
+  }
+
   // The player's percentages (1.0 is Titanfall), as given to the plugin.
-  public final func SetScale(length: Float, speed: Float, kick: Float, tilt: Float) -> Void {
+  public final func SetScale(length: Float, speed: Float, kick: Float, tilt: Float, slideSpeed: Float) -> Void {
     this.Wall().k = CyberfallDefaultK().Scaled(length, speed, kick, tilt);
+    this.Slide().SetScale(CyberfallDefaultK(), slideSpeed);
+  }
+
+  public final func CompareSlide(vIn: Vector4, ground: Vector4, dt: Float, going: Bool, vOut: Vector4) -> Void {
+    let s: ref<CfSlide> = this.Slide();
+    let ran: Bool = s.Step(vIn.X, vIn.Y, vIn.Z, ground.X, ground.Y, ground.Z, dt);
+    let d: Float = MaxF(AbsF(s.velocity.X - vOut.X), MaxF(AbsF(s.velocity.Y - vOut.Y), AbsF(s.velocity.Z - vOut.Z)));
+    this.slideFrames += 1;
+    this.slideWorst = MaxF(this.slideWorst, d);
+    if d > 0.001 || NotEquals(ran, going) {
+      this.slideDiffs += 1;
+      if this.slideDiffs <= 30 {
+        CyberfallLog("shadow_diff_slide", "\"d\":" + CyberfallF(d) + ",\"plugin\":{\"v\":" + CyberfallVec(vOut) + ",\"going\":" + (going ? "true" : "false")
+          + "},\"script\":{\"v\":" + CyberfallVec(s.velocity) + ",\"going\":" + (ran ? "true" : "false") + "},\"v_in\":" + CyberfallVec(vIn) + ",\"dt\":" + CyberfallF(dt));
+      };
+    };
+    if this.slideFrames % 120 == 0 {
+      CyberfallLog("shadow_summary_slide", "\"frames\":" + IntToString(this.slideFrames) + ",\"diffs\":" + IntToString(this.slideDiffs) + ",\"worst\":" + CyberfallF(this.slideWorst));
+    };
   }
 
   public final func Compare(game: GameInstance, input: ref<CfInput>, vIn: Vector4, groundClear: Bool, dt: Float, running: Bool, ended: Int32, started: Bool, vOut: Vector4) -> Void {
@@ -73,4 +104,28 @@ public func CyberfallShadowReading(game: GameInstance, has: Bool, nx: Float, ny:
   r.normal = CfV(nx, ny, nz);
   r.distance = distance;
   r.heights = heights;
+}
+
+public func CyberfallShadowSlideNoteAir(game: GameInstance, vx: Float, vy: Float, pressed: Bool, held: Bool, tap: Bool, dt: Float) -> Void {
+  CyberfallShadowSystem.Get(game).Slide().NoteAir(vx, vy, pressed, held, tap, dt);
+}
+
+public func CyberfallShadowSlideBegin(game: GameInstance, vx: Float, vy: Float, now: Float, fromLanding: Bool) -> Void {
+  CyberfallShadowSystem.Get(game).Slide().Begin(vx, vy, now, fromLanding);
+}
+
+public func CyberfallShadowSlideSprint(game: GameInstance, speed: Float) -> Void {
+  CyberfallShadowSystem.Get(game).Slide().sprintSpeed = MaxF(speed, 0.0);
+}
+
+public func CyberfallShadowSlideInput(game: GameInstance, forward: Float, right: Float, fx: Float, fy: Float, held: Bool) -> Void {
+  CyberfallShadowSystem.Get(game).Slide().SetInput(forward, right, fx, fy, held);
+}
+
+public func CyberfallShadowSlideEnd(game: GameInstance) -> Void {
+  CyberfallShadowSystem.Get(game).Slide().End();
+}
+
+public func CyberfallShadowSlideLanded(game: GameInstance) -> Void {
+  CyberfallShadowSystem.Get(game).Slide().Landed();
 }

@@ -52,6 +52,10 @@ fn main() {
         ("maxWallDt", t.max_wall_dt), ("glue", t.host_wall_glue_speed), ("lostGrace", t.host_wall_lost_grace),
         ("entryKeep", t.host_entry_keep), ("minHeights", t.host_wall_min_heights), ("lateKickWindow", t.host_late_kick_window),
         ("groundClearance", t.wallrun_min_ground_clearance),
+        ("slideDecel", t.slide_decel), ("slideDecayRate", t.slide_decay_rate), ("slideBoostSpeed", t.slide_boost_speed),
+        ("slideBoostMax", t.slide_boost_max_speed), ("slideBoostCooldown", t.slide_boost_cooldown), ("slideSteerAccel", t.slide_steer_accel),
+        ("slideExitSpeed", t.slide_exit_speed), ("slideEntrySpeed", t.host_slide_entry_speed), ("slideCrouchWindow", t.host_slide_crouch_window),
+        ("airWishCap", t.air_wish_cap), ("maxSlopeCos", t.max_slope_cos()),
     ] {
         writeln!(c, "  k.{name} = {};", f(v)).unwrap();
     }
@@ -181,6 +185,53 @@ fn main() {
             v = bridge.velocity();
             writeln!(g, "  ArrayPush(s, {});", row(&[fr.has as u8 as f32, wall.x, wall.y, wall.z, fr.dist, fr.heights as f32, fr.mf, fr.mr, 1.0, 0.0, fr.jump as u8 as f32, fr.crouch as u8 as f32, 1.0, DT, v.x, v.y, v.z, running as u8 as f32, bridge.ended() as f32, bridge.started() as u8 as f32])).unwrap();
         }
+        g.push_str("  ArrayPush(all, s);\n");
+    }
+    g.push_str("  return all;\n}\n");
+    // Slide scenarios. Rows: [0 note_air, vx, vy, pressed, held, tap, dt] [1 begin, vx, vy, now, fromLanding]
+    // [2 sprint] [3 input, fwd, right, fx, fy, held] [4 step, vx,vy,vz, nx,ny,nz, dt, outx,outy,outz, going, wantsLanding] [5 end]
+    g.push_str("\n// Slide scenarios, one row per call. See PilotSlide.reds.\npublic func CyberfallGoldenSlides() -> array<array<array<Float>>> {\n  let all: array<array<array<Float>>>;\n  let s: array<array<Float>>;\n");
+    let mut slide_scenarios: Vec<(&str, f32)> = vec![("fast_landing_slide", 1.0), ("scaled_slide_70pct", 0.7)];
+    slide_scenarios.push(("sprint_slide_cooldown", 1.0));
+    for (si, (name, scale)) in slide_scenarios.iter().enumerate() {
+        let mut br = Bridge::new();
+        br.slide_mut().set_settings(true, *scale);
+        writeln!(g, "  // {name} (scale {scale})\n  ArrayClear(s);\n  ArrayPush(s, [-1.0, {}]);", f(*scale)).unwrap();
+        let mut now = 100.0f32;
+        let mut v = Vec3::new(9.0, 1.0, -3.0);
+        // some air frames with a crouch press
+        for i in 0..6 {
+            let pressed = i == 3;
+            let held = i >= 3;
+            br.slide_mut().note_air(v.x, v.y, pressed, held, false, DT);
+            writeln!(g, "  ArrayPush(s, {});", row(&[0.0, v.x, v.y, pressed as u8 as f32, held as u8 as f32, 0.0, DT])).unwrap();
+        }
+        let from_landing = si != 2;
+        if si == 2 { v = Vec3::new(6.5, 0.0, 0.0); }
+        br.slide_mut().begin(v.x, v.y, now, from_landing);
+        writeln!(g, "  ArrayPush(s, {});", row(&[1.0, v.x, v.y, now, from_landing as u8 as f32])).unwrap();
+        br.slide_mut().set_sprint_speed(6.6);
+        writeln!(g, "  ArrayPush(s, {});", row(&[2.0, 6.6])).unwrap();
+        br.slide_mut().set_input(1.0, 0.3, 1.0, 0.0, true);
+        writeln!(g, "  ArrayPush(s, {});", row(&[3.0, 1.0, 0.3, 1.0, 0.0, 1.0])).unwrap();
+        let mut rep = Vec3::new(v.x, v.y, 0.0);
+        for i in 0..80 {
+            let (nx, ny, nz) = if i < 40 { (0.0, 0.0, 1.0) } else if i < 60 { (0.3, 0.0, 0.95) } else { (0.0, 0.0, 0.0) };
+            let going = br.slide_mut().step(rep.x, rep.y, 0.0, nx, ny, nz, DT);
+            let out = br.slide().velocity();
+            writeln!(g, "  ArrayPush(s, {});", row(&[4.0, rep.x, rep.y, 0.0, nx, ny, nz, DT, out.x, out.y, out.z, going as u8 as f32, br.slide().wants_landing_slide() as u8 as f32])).unwrap();
+            rep = Vec3::new(out.x, out.y, 0.0) * 0.99;
+            if !going { break; }
+        }
+        br.slide_mut().end();
+        writeln!(g, "  ArrayPush(s, [5.0]);").unwrap();
+        // a second slide inside the cooldown, to check the boost is not repeated
+        now += 0.5;
+        br.slide_mut().begin(7.0, 0.0, now, false);
+        writeln!(g, "  ArrayPush(s, {});", row(&[1.0, 7.0, 0.0, now, 0.0])).unwrap();
+        let going = br.slide_mut().step(7.0, 0.0, 0.0, 0.0, 0.0, 1.0, DT);
+        let out = br.slide().velocity();
+        writeln!(g, "  ArrayPush(s, {});", row(&[4.0, 7.0, 0.0, 0.0, 0.0, 0.0, 1.0, DT, out.x, out.y, out.z, going as u8 as f32, br.slide().wants_landing_slide() as u8 as f32])).unwrap();
         g.push_str("  ArrayPush(all, s);\n");
     }
     g.push_str("  return all;\n}\n");

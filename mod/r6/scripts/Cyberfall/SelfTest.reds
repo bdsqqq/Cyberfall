@@ -111,5 +111,43 @@ public func CyberfallSelfTest() -> String {
     si += 1;
   };
 
+  let slides: array<array<array<Float>>> = CyberfallGoldenSlides();
+  let ci: Int32 = 0;
+  while ci < ArraySize(slides) {
+    let rows: array<array<Float>> = slides[ci];
+    let sl: ref<CfSlide> = new CfSlide();
+    sl.Init(k);
+    sl.SetScale(k, rows[0][1]);
+    let ri: Int32 = 1;
+    while ri < ArraySize(rows) {
+      let r: array<Float> = rows[ri];
+      let tag: String = "slide" + IntToString(ci) + "/" + IntToString(ri);
+      let kind: Int32 = Cast<Int32>(r[0]);
+      if kind == 0 {
+        sl.NoteAir(r[1], r[2], r[3] > 0.5, r[4] > 0.5, r[5] > 0.5, r[6]);
+      };
+      if kind == 1 {
+        sl.Begin(r[1], r[2], r[3], r[4] > 0.5);
+      };
+      if kind == 2 {
+        sl.sprintSpeed = r[1];
+      };
+      if kind == 3 {
+        sl.SetInput(r[1], r[2], r[3], r[4], r[5] > 0.5);
+      };
+      if kind == 4 {
+        let going: Bool = sl.Step(r[1], r[2], r[3], r[4], r[5], r[6], r[7]);
+        t.CheckV(tag, sl.velocity, r[8], r[9], r[10], 0.002);
+        t.Check(tag + ".going", going ? 1.0 : 0.0, r[11], 0.1);
+        t.Check(tag + ".wants", sl.WantsLanding() ? 1.0 : 0.0, r[12], 0.1);
+      };
+      if kind == 5 {
+        sl.End();
+      };
+      ri += 1;
+    };
+    ci += 1;
+  };
+
   return "\"pass\":" + IntToString(t.pass) + ",\"fail\":" + IntToString(t.fail) + ",\"first_fail\":\"" + t.first + "\"";
 }

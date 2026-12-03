@@ -30,11 +30,11 @@ protected func OnAttach(const stateContext: ref<StateContext>, const scriptInter
 // Every air frame: fall speed and crouch input. With toggle crouch, a tap or hold toggles.
 public func CyberfallSlideNoteAirFrame(timeDelta: Float, stateContext: ref<StateContext>, scriptInterface: ref<StateGameScriptInterface>) -> Void {
   let velocity: Vector4 = DefaultTransition.GetLinearVelocity(scriptInterface);
-  CyberfallSlideNoteAir(velocity.X, velocity.Y,
-    scriptInterface.IsActionJustPressed(n"Crouch"),
-    CyberfallCrouchHeld(stateContext, scriptInterface),
-    scriptInterface.IsActionJustTapped(n"ToggleCrouch") || scriptInterface.IsActionJustHeld(n"ToggleCrouch"),
-    timeDelta);
+  let pressed: Bool = scriptInterface.IsActionJustPressed(n"Crouch");
+  let held: Bool = CyberfallCrouchHeld(stateContext, scriptInterface);
+  let tap: Bool = scriptInterface.IsActionJustTapped(n"ToggleCrouch") || scriptInterface.IsActionJustHeld(n"ToggleCrouch");
+  CyberfallSlideNoteAir(velocity.X, velocity.Y, pressed, held, tap, timeDelta);
+  CyberfallShadowSlideNoteAir(scriptInterface.GetGame(), velocity.X, velocity.Y, pressed, held, tap, timeDelta);
   let player: ref<PlayerPuppet> = scriptInterface.executionOwner as PlayerPuppet;
   if CyberfallSlideWantsLanding() && IsDefined(player) {
     for decisions in player.m_cyberfallSlideDecisions {
@@ -83,10 +83,13 @@ public func OnUpdate(timeDelta: Float, stateContext: ref<StateContext>, scriptIn
   CyberfallFlushImpulse(stateContext);
   wrappedMethod(timeDelta, stateContext, scriptInterface);
   if Equals(stateContext.GetStateMachineCurrentState(n"Locomotion"), n"sprint") {
-    CyberfallSlideSetSprintSpeed(scriptInterface.GetStatsSystem().GetStatValue(Cast<StatsObjectID>(scriptInterface.ownerEntityID), gamedataStatType.MaxSpeed));
+    let sprint: Float = scriptInterface.GetStatsSystem().GetStatValue(Cast<StatsObjectID>(scriptInterface.ownerEntityID), gamedataStatType.MaxSpeed);
+    CyberfallSlideSetSprintSpeed(sprint);
+    CyberfallShadowSlideSprint(scriptInterface.GetGame(), sprint);
   };
   if CyberfallSlideWantsLanding() && this.GetInStateTime() > 0.1 && this.IsTouchingGround(scriptInterface) {
     CyberfallSlideLanded();
+    CyberfallShadowSlideLanded(scriptInterface.GetGame());
   };
 }
 
@@ -100,6 +103,7 @@ public func OnEnter(stateContext: ref<StateContext>, scriptInterface: ref<StateG
   let velocity: Vector4 = DefaultTransition.GetLinearVelocity(scriptInterface);
   let now: Float = EngineTime.ToFloat(GameInstance.GetSimTime(scriptInterface.owner.GetGame()));
   CyberfallSlideBegin(velocity.X, velocity.Y, now, fromLanding);
+  CyberfallShadowSlideBegin(scriptInterface.GetGame(), velocity.X, velocity.Y, now, fromLanding);
   CyberfallLog("slide_start", "\"v\":" + CyberfallVec(velocity) + ",\"from_landing\":" + (fromLanding ? "true" : "false") + "," + CyberfallHost(stateContext, scriptInterface, 0.0));
   // A tap in the air doesn't toggle crouch on, so landing into the slide does.
   if fromLanding && scriptInterface.GetActionValue(n"Crouch") <= 0.0 {
@@ -117,15 +121,18 @@ protected func OnUpdate(timeDelta: Float, stateContext: ref<StateContext>, scrip
   let facing: Vector4 = scriptInterface.executionOwner.GetWorldForward();
   let held: Bool = CyberfallCrouchHeld(stateContext, scriptInterface);
   CyberfallSlideSetInput(scriptInterface.GetActionValue(n"MoveY"), scriptInterface.GetActionValue(n"MoveX"), facing.X, facing.Y, held);
+  CyberfallShadowSlideInput(scriptInterface.GetGame(), scriptInterface.GetActionValue(n"MoveY"), scriptInterface.GetActionValue(n"MoveX"), facing.X, facing.Y, held);
   let ground: Vector4 = this.CyberfallGroundNormal(scriptInterface);
   let going: Bool = CyberfallSlideStep(velocity.X, velocity.Y, velocity.Z, ground.X, ground.Y, ground.Z, timeDelta);
   let wanted: Vector4 = new Vector4(CyberfallSlideVelocityX(), CyberfallSlideVelocityY(), CyberfallSlideVelocityZ(), 0.0);
+  CyberfallShadowSystem.Get(scriptInterface.GetGame()).CompareSlide(velocity, ground, timeDelta, going, wanted);
   CyberfallApplyImpulse(stateContext, wanted - velocity);
   CyberfallLogSeen(stateContext, velocity);
   // Kerenzikov keeps a slow slide going.
   let kerenzikov: Bool = Equals(stateContext.GetStateMachineCurrentState(n"TimeDilation"), n"kerenzikov");
   if !going && !(kerenzikov && held) {
     CyberfallSlideEnd();
+    CyberfallShadowSlideEnd(scriptInterface.GetGame());
   };
 }
 
@@ -133,12 +140,14 @@ protected func OnUpdate(timeDelta: Float, stateContext: ref<StateContext>, scrip
 public func OnExit(stateContext: ref<StateContext>, scriptInterface: ref<StateGameScriptInterface>) -> Void {
   CyberfallLog("slide_end", "\"v\":" + CyberfallVec(DefaultTransition.GetLinearVelocity(scriptInterface)));
   CyberfallSlideEnd();
+  CyberfallShadowSlideEnd(scriptInterface.GetGame());
   wrappedMethod(stateContext, scriptInterface);
 }
 
 @wrapMethod(SlideEvents)
 public func OnForcedExit(stateContext: ref<StateContext>, scriptInterface: ref<StateGameScriptInterface>) -> Void {
   CyberfallSlideEnd();
+  CyberfallShadowSlideEnd(scriptInterface.GetGame());
   wrappedMethod(stateContext, scriptInterface);
 }
 

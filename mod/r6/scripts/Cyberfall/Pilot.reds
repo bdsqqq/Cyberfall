@@ -41,6 +41,17 @@ public class CyberfallK {
   public let minHeights: Float;
   public let lateKickWindow: Float;
   public let groundClearance: Float;
+  public let slideDecel: Float;
+  public let slideDecayRate: Float;
+  public let slideBoostSpeed: Float;
+  public let slideBoostMax: Float;
+  public let slideBoostCooldown: Float;
+  public let slideSteerAccel: Float;
+  public let slideExitSpeed: Float;
+  public let slideEntrySpeed: Float;
+  public let slideCrouchWindow: Float;
+  public let airWishCap: Float;
+  public let maxSlopeCos: Float;
 
   public final func Copy() -> ref<CyberfallK> {
     let k: ref<CyberfallK> = new CyberfallK();
@@ -79,6 +90,17 @@ public class CyberfallK {
     k.minHeights = this.minHeights;
     k.lateKickWindow = this.lateKickWindow;
     k.groundClearance = this.groundClearance;
+    k.slideDecel = this.slideDecel;
+    k.slideDecayRate = this.slideDecayRate;
+    k.slideBoostSpeed = this.slideBoostSpeed;
+    k.slideBoostMax = this.slideBoostMax;
+    k.slideBoostCooldown = this.slideBoostCooldown;
+    k.slideSteerAccel = this.slideSteerAccel;
+    k.slideExitSpeed = this.slideExitSpeed;
+    k.slideEntrySpeed = this.slideEntrySpeed;
+    k.slideCrouchWindow = this.slideCrouchWindow;
+    k.airWishCap = this.airWishCap;
+    k.maxSlopeCos = this.maxSlopeCos;
     return k;
   }
 
