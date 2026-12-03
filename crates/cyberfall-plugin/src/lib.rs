@@ -54,8 +54,6 @@ impl Plugin for Cyberfall {
             GlobalExport(global!(c"CyberfallWallChargeTier", charge_tier)),
             GlobalExport(global!(c"CyberfallWallSetContext", set_context)),
             GlobalExport(global!(c"CyberfallWallNoteAirMove", note_air_move)),
-            GlobalExport(global!(c"CyberfallWallSetAirLimit", set_air_limit)),
-            GlobalExport(global!(c"CyberfallWallAirAdjusted", air_adjusted)),
             GlobalExport(global!(c"CyberfallSlideSetSettings", slide_set_settings)),
             GlobalExport(global!(c"CyberfallSlideEnabled", slide_enabled)),
             GlobalExport(global!(c"CyberfallSlideNoteAir", slide_note_air)),
@@ -208,14 +206,6 @@ fn air_dash() {
 
 fn set_context(max_speed: f32, jumps_used: i32, air_dodges_used: i32) {
     bridge().set_context(max_speed, jumps_used, air_dodges_used);
-}
-
-fn set_air_limit(enabled: bool) {
-    with_bridge(|b| b.set_air_limit(enabled));
-}
-
-fn air_adjusted() -> bool {
-    bridge().air_adjusted()
 }
 
 fn note_air_move(kind: i32) {

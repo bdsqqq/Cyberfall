@@ -83,7 +83,6 @@ pub struct Tuning {
     pub mantle_exit_speed: f32,
     pub mantle_min_approach_dot: f32,
     // Cyberpunk only, read by cyberfall-bridge.
-    pub host_kick_up_scale: f32,
     pub host_wall_glue_speed: f32,
     pub host_wall_lost_grace: f32,
     pub host_entry_keep: f32,

@@ -79,6 +79,8 @@ protected const func ShouldExit(const stateContext: ref<StateContext>, const scr
 // Sprint speed for the slide, and a landing that didn't slide forgets the fall.
 @wrapMethod(LocomotionEventsTransition)
 public func OnUpdate(timeDelta: Float, stateContext: ref<StateContext>, scriptInterface: ref<StateGameScriptInterface>) -> Void {
+  // Runs first in every locomotion frame, so a frame that writes an impulse still wins.
+  CyberfallFlushImpulse(stateContext);
   wrappedMethod(timeDelta, stateContext, scriptInterface);
   if Equals(stateContext.GetStateMachineCurrentState(n"Locomotion"), n"sprint") {
     CyberfallSlideSetSprintSpeed(scriptInterface.GetStatsSystem().GetStatValue(Cast<StatsObjectID>(scriptInterface.ownerEntityID), gamedataStatType.MaxSpeed));
@@ -117,7 +119,7 @@ protected func OnUpdate(timeDelta: Float, stateContext: ref<StateContext>, scrip
   let ground: Vector4 = this.CyberfallGroundNormal(scriptInterface);
   let going: Bool = CyberfallSlideStep(velocity.X, velocity.Y, velocity.Z, ground.X, ground.Y, ground.Z, timeDelta);
   let wanted: Vector4 = new Vector4(CyberfallSlideVelocityX(), CyberfallSlideVelocityY(), CyberfallSlideVelocityZ(), 0.0);
-  stateContext.SetTemporaryVectorParameter(n"impulse", wanted - velocity, true);
+  CyberfallApplyImpulse(stateContext, wanted - velocity);
   // Kerenzikov keeps a slow slide going.
   let kerenzikov: Bool = Equals(stateContext.GetStateMachineCurrentState(n"TimeDilation"), n"kerenzikov");
   if !going && !(kerenzikov && held) {

@@ -151,8 +151,7 @@ fn a_kick_goes_less_high_than_titanfall() {
     b.set_input(1.0, 0.0, 1.0, 0.0, true, false);
     b.step(true, DT);
     assert_eq!(b.ended(), ENDED_KICKED);
-    assert!(t.host_kick_up_scale < 1.0);
-    assert!((b.velocity().z - t.wall_kick_up_speed * t.host_kick_up_scale).abs() < 1e-4, "vz {}", b.velocity().z);
+    assert!((b.velocity().z - t.wall_kick_up_speed).abs() < 1e-4, "vz {}", b.velocity().z);
 }
 
 #[test]
@@ -219,7 +218,7 @@ fn the_kick_setting_scales_the_lower_cyberpunk_kick() {
     let mut b = Bridge::new();
     let t = *b.base_tuning();
     b.set_settings(true, true, 1.0, 1.0, 1.5, 1.0);
-    let expected = t.wall_kick_up_speed * t.host_kick_up_scale * 1.5;
+    let expected = t.wall_kick_up_speed * 1.5;
     assert!((b.tuning().wall_kick_up_speed - expected).abs() < 1e-4);
 }
 
@@ -723,88 +722,15 @@ fn fly_after_kick(b: &mut Bridge, speed: f32, host_push: f32, frames: usize) -> 
 }
 
 #[test]
-fn after_a_wall_the_stick_adds_no_speed_once_fast() {
-    let mut on = Bridge::new();
-    let mut off = Bridge::new();
-    off.set_air_limit(false);
-    let with = fly_after_kick(&mut on, 10.0, 0.1, 30);
-    let without = fly_after_kick(&mut off, 10.0, 0.1, 30);
-    assert!(without - with > 2.5, "limit on {with:.2}, off {without:.2}");
-    assert!(on.air_adjusted() || with > 0.0, "the limit reports that it changed the velocity");
-}
-
-#[test]
-fn the_limit_cancels_only_what_the_host_added() {
-    let mut b = Bridge::new();
-    let start = fly_after_kick(&mut b, 10.0, 0.0, 5);
-    let mut b2 = Bridge::new();
-    let after = fly_after_kick(&mut b2, 10.0, 0.1, 5);
-    assert!((after - start).abs() < 0.05, "a pushing host gains nothing: {start:.3} vs {after:.3}");
-}
-
-#[test]
-fn slow_air_control_is_left_alone() {
-    // Below the cap along the stick, Titanfall lets the stick work, so a slow V keeps its steering.
-    let mut b = Bridge::new();
-    b.set_velocity(0.2, 0.0, 0.0);
-    b.set_reading(false, 0.0, 0.0, 0.0, 0.0, 0);
-    b.set_input(1.0, 0.0, 1.0, 0.0, false, false);
-    b.step(true, DT);
-    b.set_velocity(0.3, 0.0, 0.0);
-    b.step(true, DT);
-    assert!((b.velocity().x - 0.3).abs() < 1e-6 && !b.air_adjusted());
-}
-
-#[test]
-fn without_a_wall_the_game_keeps_its_air_control() {
-    let mut b = Bridge::new();
-    b.set_reading(false, 0.0, 0.0, 0.0, 0.0, 0);
-    b.set_input(1.0, 0.0, 1.0, 0.0, false, false);
-    b.set_velocity(10.0, 0.0, 0.0);
-    b.step(true, DT);
-    for _ in 0..30 {
-        b.set_velocity(b.velocity().x + 0.1, 0.0, 0.0);
-        b.step(true, DT);
-        assert!(!b.air_adjusted(), "a plain hop is not limited");
-    }
-    assert!((b.velocity().x - 13.0).abs() < 1e-3, "{}", b.velocity().x);
-}
-
-#[test]
-fn a_double_jump_or_dash_is_not_cancelled_just_after() {
-    let mut b = Bridge::new();
-    fly_after_kick(&mut b, 10.0, 0.0, 3);
-    b.note_air_move(2);
-    let before = b.velocity().x;
-    b.set_velocity(before + 3.0, 0.0, 8.0);
-    b.step(true, DT);
-    assert!(!b.air_adjusted() && (b.velocity().x - (before + 3.0)).abs() < 1e-5, "the game's own boost stays for a moment");
-}
-
-#[test]
-fn landing_ends_the_chain() {
-    let mut b = Bridge::new();
-    fly_after_kick(&mut b, 10.0, 0.0, 3);
-    b.touched_ground();
-    b.set_reading(false, 0.0, 0.0, 0.0, 0.0, 0);
-    b.set_velocity(10.0, 0.0, 0.0);
-    b.step(true, DT);
-    b.set_velocity(11.0, 0.0, 0.0);
-    b.step(true, DT);
-    assert!(!b.air_adjusted() && b.velocity().x == 11.0);
-}
-
-#[test]
-fn the_log_says_how_much_air_control_the_host_added_and_how_much_was_taken_back() {
+fn the_log_says_how_much_air_control_the_host_added() {
     let mut b = Bridge::new();
     fly_after_kick(&mut b, 10.0, 0.1, 20);
     b.touched_ground();
     let lines = events(&mut b);
     let end = lines.iter().find(|l| l.contains("\"ev\":\"flight_end\"")).expect("a flight_end");
-    assert!(end.contains("\"air_gain\":") && end.contains("\"air_limited\":") && end.contains("\"wish_time\":"));
-    assert!(end.contains("\"air_limit\":true"), "{end}");
-    let limited: f32 = end.split("\"air_limited\":").nth(1).unwrap().split(',').next().unwrap().parse().unwrap();
-    assert!(limited > 1.0, "most of the host's push should have been taken back: {limited}");
+    assert!(end.contains("\"air_gain\":") && end.contains("\"wish_time\":"), "{end}");
+    let gain: f32 = end.split("\"air_gain\":").nth(1).unwrap().split(',').next().unwrap().parse().unwrap();
+    assert!((gain - 2.0).abs() < 0.2, "20 frames of 0.1 m/s pushed by the host: {gain}");
 }
 
 #[test]

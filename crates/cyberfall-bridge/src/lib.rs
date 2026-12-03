@@ -14,9 +14,6 @@ use pilot_core::settings::{apply, WallSettings};
 use pilot_core::wall::{kick_velocity, leave, touched_ground, wall_step, WallEvent, WallEnd, WallInput, WallReading, WallState, WallStep};
 use pilot_core::Tuning;
 
-/// Seconds after a dash or double jump during which the air limit is off.
-const AIR_MOVE_GRACE: f32 = 0.4;
-
 const TUNING: &str = include_str!("../../../tuning/pilot.toml");
 
 pub const ENDED_NONE: i32 = 0;
@@ -53,16 +50,9 @@ pub struct Bridge {
     // Charge tier of the most recent kick, 0 for a normal one.
     kick_tier: i32,
     telemetry: Telemetry,
-    // Titanfall air control after a wall: the host's own air acceleration along the push is cancelled.
-    air_limit: bool,
-    // A run or kick happened since V last touched the ground.
-    air_chain: bool,
-    // What this bridge last handed back, to tell the host's own acceleration from ours.
+    // What this bridge last handed back, to measure what the host's own air control added.
     last_out: Vec3,
     last_out_valid: bool,
-    // Seconds the limit stays off after a dash or double jump, whose boost is the game's.
-    air_move_grace: f32,
-    air_adjusted: bool,
     slide: Slide,
 }
 
@@ -98,12 +88,8 @@ impl Bridge {
             charge_time: 0.0,
             kick_tier: 0,
             telemetry: Telemetry::new(),
-            air_limit: true,
-            air_chain: false,
             last_out: Vec3::ZERO,
             last_out_valid: false,
-            air_move_grace: 0.0,
-            air_adjusted: false,
             slide: Slide::new(&base),
         }
     }
@@ -241,30 +227,11 @@ impl Bridge {
         (flat_vec(self.velocity) - flat_vec(self.last_out)).dot(wish)
     }
 
-    /// Titanfall 2 lets the stick add speed along itself only while that speed is under a small
-    /// cap (`air_wish_cap`); above it, holding forward adds nothing and only turning works.
-    /// Cyberpunk has no such cap, so after a wall the excess is taken back out. Returns how much.
-    fn limit_air(&mut self, wish: Vec3, gain: f32) -> f32 {
-        if !self.air_limit || !self.air_chain || self.air_move_grace > 0.0 || gain <= 0.0 {
-            return 0.0;
-        }
-        let along = flat_vec(self.last_out).dot(wish);
-        let allowed = (self.tuning.air_wish_cap - along).max(0.0);
-        let excess = (gain - allowed).max(0.0);
-        if excess <= 1e-4 {
-            return 0.0;
-        }
-        self.velocity -= wish * excess;
-        self.air_adjusted = true;
-        excess
-    }
-
     /// Jump was pressed just after leaving a wall without a kick: kick off it anyway.
     fn late_kick(&mut self) -> bool {
         let before = self.velocity;
         self.velocity = kick_velocity(self.velocity, self.kick_normal, self.input.wish_dir(), &self.tuning);
         self.telemetry.kicked(before, self.velocity, self.kick_normal, self.input.wish_dir(), 0, true, 0.0);
-        self.air_chain = true;
         self.last_out = self.velocity;
         self.last_out_valid = true;
         self.kick_window = 0.0;
@@ -288,9 +255,7 @@ impl Bridge {
     /// One frame. Returns whether V is wallrunning.
     pub fn step(&mut self, ground_clear: bool, dt: f32) -> bool {
         if !self.settings.enabled {
-            self.air_chain = false;
             self.last_out_valid = false;
-            self.air_adjusted = false;
             let was_running = self.state.running;
             self.state.running = false;
             self.charging = false;
@@ -305,11 +270,8 @@ impl Bridge {
             return false;
         }
         let wish = self.input.wish_dir();
-        self.air_adjusted = false;
         let host_gain = self.host_air_gain(wish);
-        let limited = self.limit_air(wish, host_gain);
-        self.telemetry.sample(self.velocity, dt, self.state.running.then_some(self.state.normal), wish, host_gain, limited);
-        self.air_move_grace = (self.air_move_grace - dt).max(0.0);
+        self.telemetry.sample(self.velocity, dt, self.state.running.then_some(self.state.normal), wish, host_gain);
         if !self.state.running && self.input.jump_pressed && self.kick_window > 0.0 {
             return self.late_kick();
         }
@@ -364,7 +326,6 @@ impl Bridge {
             self.velocity = keep_entry_speed(self.velocity, entry_speed, self.tuning.host_entry_keep);
             self.run_speed = 0.0;
             self.telemetry.run_started(entry_speed, velocity_before, self.velocity, self.state.normal, wish, out.refresh_air_moves);
-            self.air_chain = true;
         }
         if self.state.running {
             let n = self.state.normal;
@@ -456,20 +417,9 @@ impl Bridge {
         }
     }
 
-    /// A dash (1) or double jump (2) started: the game's own boost, left alone for a moment.
+    /// A dash (1) or double jump (2) started (the log reads the speed it produced).
     pub fn note_air_move(&mut self, kind: i32) {
-        self.air_move_grace = AIR_MOVE_GRACE;
         self.telemetry.air_move(kind);
-    }
-
-    pub fn set_air_limit(&mut self, enabled: bool) {
-        self.air_limit = enabled;
-        self.telemetry.air_limit(enabled);
-    }
-
-    /// The limit changed V's velocity this frame, so the scripts must apply it.
-    pub fn air_adjusted(&self) -> bool {
-        self.air_adjusted
     }
 
     /// The host's own numbers for the event log: MaxSpeed stat, jumps and air dashes spent.
@@ -484,9 +434,7 @@ impl Bridge {
 
     pub fn touched_ground(&mut self) {
         self.telemetry.landed();
-        self.air_chain = false;
         self.last_out_valid = false;
-        self.air_move_grace = 0.0;
         self.charging = false;
         self.prev_speed = 0.0;
         self.kick_window = 0.0;
@@ -545,7 +493,6 @@ fn keep_entry_speed(velocity: Vec3, entry_speed: f32, keep: f32) -> Vec3 {
 
 fn for_cyberpunk(t: &Tuning) -> Tuning {
     let mut out = *t;
-    out.wall_kick_up_speed *= t.host_kick_up_scale;
     out.wallrun_grab_distance = t.host_grab_distance;
     out
 }

@@ -21,6 +21,21 @@ public func CyberfallMayWallrun(scriptInterface: ref<StateGameScriptInterface>) 
   return !CyberfallWallNeedsPerk() || CyberfallHasAirDash(scriptInterface);
 }
 
+// A temporary `impulse` that isn't set again is applied on two frames (docs/game-hooks.md, measured:
+// a kick landed at about twice its push). So every write is remembered, and the next locomotion
+// frame zeroes it unless that frame writes a new one. See CyberfallFlushImpulse.
+public func CyberfallApplyImpulse(stateContext: ref<StateContext>, impulse: Vector4) -> Void {
+  stateContext.SetTemporaryVectorParameter(n"impulse", impulse, true);
+  stateContext.SetPermanentBoolParameter(n"cyberfallImpulseLive", Vector4.Length(impulse) > 0.0, true);
+}
+
+public func CyberfallFlushImpulse(stateContext: ref<StateContext>) -> Void {
+  if stateContext.GetBoolParameter(n"cyberfallImpulseLive", true) {
+    stateContext.SetTemporaryVectorParameter(n"impulse", new Vector4(0.0, 0.0, 0.0, 0.0), true);
+    stateContext.SetPermanentBoolParameter(n"cyberfallImpulseLive", false, true);
+  };
+}
+
 @addField(LocomotionAirEvents)
 private let m_cyberfallGravityOff: Bool;
 
@@ -167,14 +182,14 @@ private final func CyberfallWallUpdate(timeDelta: Float, stateContext: ref<State
     stateContext.SetPermanentIntParameter(n"currentNumberOfAirDodges", 0, true);
     stateContext.SetPermanentBoolParameter(n"disableAirDash", false, true);
   };
-  if !running && !wasRunning && CyberfallWallEnded() != 1 && !CyberfallWallAirAdjusted() {
+  if !running && !wasRunning && CyberfallWallEnded() != 1 {
     CyberfallWallAdvanceAir(timeDelta);
     this.CyberfallApplyCameraRoll(scriptInterface, timeDelta);
     return;
   };
 
   let wanted: Vector4 = new Vector4(CyberfallWallVelocityX(), CyberfallWallVelocityY(), CyberfallWallVelocityZ(), 0.0);
-  stateContext.SetTemporaryVectorParameter(n"impulse", wanted - velocity, true);
+  CyberfallApplyImpulse(stateContext, wanted - velocity);
   if running {
     this.CyberfallGravityOff(stateContext);
   } else {

@@ -160,8 +160,6 @@ mantle_exit_speed = 3.0
 mantle_min_approach_dot = 0.5
 
 # --- Cyberpunk only ---
-# source: estimate (multiplies wall_kick_up_speed)
-host_kick_up_scale = 0.75
 # source: estimate (m/s pushed into the wall while running; was 1.5)
 host_wall_glue_speed = 0.75
 # source: estimate (seconds a run survives a gap in the wall)

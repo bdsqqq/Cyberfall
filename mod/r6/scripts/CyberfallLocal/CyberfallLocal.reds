@@ -32,7 +32,7 @@ public class CyberfallLocalSettings extends ScriptableSystem {
   @runtimeProperty("ModSettings.step", "5.0")
   @runtimeProperty("ModSettings.min", "25.0")
   @runtimeProperty("ModSettings.max", "200.0")
-  public let wallLength: Float = 50.0;
+  public let wallLength: Float = 100.0;
 
   @runtimeProperty("ModSettings.mod", "Cyberfall")
   @runtimeProperty("ModSettings.category", "Wallrunning")
@@ -42,7 +42,7 @@ public class CyberfallLocalSettings extends ScriptableSystem {
   @runtimeProperty("ModSettings.step", "5.0")
   @runtimeProperty("ModSettings.min", "25.0")
   @runtimeProperty("ModSettings.max", "200.0")
-  public let wallSpeed: Float = 85.0;
+  public let wallSpeed: Float = 100.0;
 
   @runtimeProperty("ModSettings.mod", "Cyberfall")
   @runtimeProperty("ModSettings.category", "Wallrunning")
@@ -52,7 +52,7 @@ public class CyberfallLocalSettings extends ScriptableSystem {
   @runtimeProperty("ModSettings.step", "5.0")
   @runtimeProperty("ModSettings.min", "25.0")
   @runtimeProperty("ModSettings.max", "200.0")
-  public let kickStrength: Float = 35.0;
+  public let kickStrength: Float = 100.0;
 
   @runtimeProperty("ModSettings.mod", "Cyberfall")
   @runtimeProperty("ModSettings.category", "Wallrunning")
@@ -63,13 +63,6 @@ public class CyberfallLocalSettings extends ScriptableSystem {
   @runtimeProperty("ModSettings.min", "0.0")
   @runtimeProperty("ModSettings.max", "200.0")
   public let cameraTilt: Float = 100.0;
-
-  @runtimeProperty("ModSettings.mod", "Cyberfall")
-  @runtimeProperty("ModSettings.category", "Wallrunning")
-  @runtimeProperty("ModSettings.category.order", "1")
-  @runtimeProperty("ModSettings.displayName", "Titanfall air control after a wall")
-  @runtimeProperty("ModSettings.description", "After a wallrun or wall kick, holding the stick forward in the air adds no more speed once you are fast, as in Titanfall 2. Turn off for the base game's air control, which keeps accelerating.")
-  public let airLimit: Bool = true;
 
   @runtimeProperty("ModSettings.mod", "Cyberfall")
   @runtimeProperty("ModSettings.category", "Sliding")
@@ -106,7 +99,6 @@ public class CyberfallLocalSettings extends ScriptableSystem {
   public func Apply() -> Void {
     CyberfallWallSetSettings(this.wallEnabled, this.needsPerk,
       this.wallLength / 100.0, this.wallSpeed / 100.0, this.kickStrength / 100.0, this.cameraTilt / 100.0);
-    CyberfallWallSetAirLimit(this.airLimit);
     CyberfallSlideSetSettings(this.slideEnabled, this.slideSpeed / 100.0);
   }
 
