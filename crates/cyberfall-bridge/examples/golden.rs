@@ -132,58 +132,105 @@ fn main() {
     g.push_str("  return r;\n}\n\n");
 
     // Sequences through the Bridge, fed its own output back, like the game does.
-    // frame: [hasReading, nx,ny,nz, dist, heights, mf, mr, fx, fy, jump, crouch, groundClear, dt, outx,outy,outz, running, ended, started]
+    // Row 0: [vx, vy, vz, length, speed, kick, tilt]. Then one row per frame:
+    // [hasReading, nx,ny,nz, dist, heights, mf, mr, fx, fy, jump, crouch, groundClear, dt, outx,outy,outz, running, ended, started]
     #[derive(Clone, Copy)]
-    struct Frame { has: bool, dist: f32, heights: i32, mf: f32, mr: f32, jump: bool, crouch: bool }
-    let wall = Vec3::new(0.0, 1.0, 0.0);
-    let mut scenarios: Vec<(&str, Vec3, Vec<Frame>)> = Vec::new();
-    let fr = |has: bool, dist: f32, heights: i32, mf: f32, mr: f32, jump: bool, crouch: bool| Frame { has, dist, heights, mf, mr, jump, crouch };
+    struct Frame { has: bool, nx: f32, ny: f32, dist: f32, heights: i32, mf: f32, mr: f32, fx: f32, fy: f32, jump: bool, crouch: bool, clear: bool, dt: f32 }
+    struct Scn { name: &'static str, v0: Vec3, settings: [f32; 4], frames: Vec<Frame> }
+    let mut scenarios: Vec<Scn> = Vec::new();
+    let fr = |has: bool, dist: f32, heights: i32, mf: f32, mr: f32, jump: bool, crouch: bool| Frame { has, nx: 0.0, ny: 1.0, dist, heights, mf, mr, fx: 1.0, fy: 0.0, jump, crouch, clear: true, dt: DT };
+    let run = |n: usize| (0..n).map(|_| fr(true, 0.0, 3, 1.0, 0.0, false, false)).collect::<Vec<_>>();
+    let air = |n: usize| (0..n).map(|_| fr(false, 0.0, 0, 1.0, 0.0, false, false)).collect::<Vec<_>>();
+    let sc = |name: &'static str, v0: Vec3, frames: Vec<Frame>| Scn { name, v0, settings: [1.0; 4], frames };
     // A: run with the stick forward, kick.
-    let mut a = vec![fr(false, 0.0, 0, 1.0, 0.0, false, false); 3];
-    a.extend((0..40).map(|_| fr(true, 0.0, 3, 1.0, 0.0, false, false)));
+    let mut a = air(3);
+    a.extend(run(40));
     a.push(fr(true, 0.0, 3, 1.0, 0.0, true, false));
-    a.extend((0..6).map(|_| fr(false, 0.0, 0, 1.0, 0.0, false, false)));
-    scenarios.push(("a_run_and_kick", Vec3::new(8.0, -0.6, 1.0), a));
+    a.extend(air(6));
+    scenarios.push(sc("a_run_and_kick", Vec3::new(8.0, -0.6, 1.0), a));
     // B: neutral stick drains the run until it lets go.
-    scenarios.push(("b_neutral_drain", Vec3::new(9.0, -0.4, 0.0), (0..90).map(|_| fr(true, 0.0, 3, 0.0, 0.0, false, false)).collect()));
+    scenarios.push(sc("b_neutral_drain", Vec3::new(9.0, -0.4, 0.0), (0..90).map(|_| fr(true, 0.0, 3, 0.0, 0.0, false, false)).collect()));
     // C: a gap in the wall mid-run (bridged by the grace), then it ends; a late kick follows.
-    let mut c2 = (0..12).map(|_| fr(true, 0.0, 3, 1.0, 0.0, false, false)).collect::<Vec<_>>();
-    c2.extend((0..4).map(|_| fr(false, 0.0, 0, 1.0, 0.0, false, false)));
-    c2.extend((0..8).map(|_| fr(true, 0.0, 3, 1.0, 0.0, false, false)));
-    c2.extend((0..10).map(|_| fr(false, 0.0, 0, 1.0, 0.0, false, false)));
+    let mut c2 = run(12);
+    c2.extend(air(4));
+    c2.extend(run(8));
+    c2.extend(air(10));
     c2.push(fr(false, 0.0, 0, 1.0, 0.0, true, false));
-    c2.extend((0..4).map(|_| fr(false, 0.0, 0, 1.0, 0.0, false, false)));
-    scenarios.push(("c_gap_then_late_kick", Vec3::new(8.0, -0.5, 0.5), c2));
+    c2.extend(air(4));
+    scenarios.push(sc("c_gap_then_late_kick", Vec3::new(8.0, -0.5, 0.5), c2));
     // D: run to the time limit; same wall must stay blocked afterwards.
-    let mut d = (0..140).map(|_| fr(true, 0.0, 3, 1.0, 0.0, false, false)).collect::<Vec<_>>();
-    d.extend((0..30).map(|_| fr(true, 0.0, 3, 1.0, 0.0, false, false)));
-    scenarios.push(("d_time_limit_same_wall", Vec3::new(10.0, -0.4, 0.5), d));
+    let mut d = run(140);
+    d.extend(run(30));
+    scenarios.push(sc("d_time_limit_same_wall", Vec3::new(10.0, -0.4, 0.5), d));
     // E: pressing into the wall while kicking, and a push-away detach.
-    let mut e = (0..15).map(|_| fr(true, 0.0, 3, 1.0, 0.0, false, false)).collect::<Vec<_>>();
+    let mut e = run(15);
     e.push(fr(true, 0.0, 3, 0.0, 1.0, true, false));
     e.extend((0..5).map(|_| fr(false, 0.0, 0, 0.0, 0.0, false, false)));
-    scenarios.push(("e_kick_into_wall", Vec3::new(8.0, -0.5, 0.0), e));
-    let mut h = (0..10).map(|_| fr(true, 0.0, 3, 1.0, 0.0, false, false)).collect::<Vec<_>>();
+    scenarios.push(sc("e_kick_into_wall", Vec3::new(8.0, -0.5, 0.0), e));
+    let mut h = run(10);
     h.extend((0..6).map(|_| fr(true, 0.0, 3, 0.0, -1.0, false, false)));
-    scenarios.push(("f_push_away", Vec3::new(8.0, -0.5, 0.0), h));
+    scenarios.push(sc("f_push_away", Vec3::new(8.0, -0.5, 0.0), h));
 
-    g.push_str("// Per scenario: start velocity, then one row per frame.\n// [hasReading, nx,ny,nz, dist, heights, mf, mr, fx, fy, jump, crouch, groundClear, dt, outx,outy,outz, running, ended, started]\n");
+    // G: a wall at 35 degrees to the axes, running up to a kick with the stick at 30 degrees off the wall.
+    let ang = 35f32.to_radians();
+    let (gnx, gny) = (ang.sin(), ang.cos());
+    let (gtx, gty) = (-gny, gnx);
+    let onwall = |n: usize, mf: f32, mr: f32| (0..n).map(|_| Frame { has: true, nx: gnx, ny: gny, dist: 0.0, heights: 3, mf, mr, fx: gtx, fy: gty, jump: false, crouch: false, clear: true, dt: DT }).collect::<Vec<_>>();
+    let mut g2 = onwall(30, 1.0, 0.0);
+    g2.extend(onwall(10, 0.87, 0.5));
+    g2.push(Frame { jump: true, ..onwall(1, 0.87, 0.5)[0] });
+    g2.extend((0..5).map(|_| Frame { has: false, ..onwall(1, 0.87, 0.5)[0] }));
+    scenarios.push(sc("g_angled_wall_kick", Vec3::new(gtx * 8.5 - gnx * 0.7, gty * 8.5 - gny * 0.7, 0.5), g2));
+    // H: 30 fps frames (the controller splits them), a run, then a kick.
+    let slow = |n: usize, jump: bool| (0..n).map(|_| Frame { dt: 1.0 / 30.0, jump, ..fr(true, 0.0, 3, 1.0, 0.0, false, false) }).collect::<Vec<_>>();
+    let mut hh = slow(20, false);
+    hh.extend(slow(1, true));
+    hh.extend((0..4).map(|_| Frame { dt: 1.0 / 30.0, ..fr(false, 0.0, 0, 1.0, 0.0, false, false) }));
+    scenarios.push(sc("h_30fps_run_and_kick", Vec3::new(8.0, -0.6, 1.0), hh));
+    // I: the wall bends away mid-run past the cos 0.8 limit, so the run is lost; then back to the same wall.
+    let mut ii = run(10);
+    let bent = 45f32.to_radians();
+    ii.extend((0..5).map(|_| Frame { nx: bent.sin(), ny: bent.cos(), ..fr(true, 0.0, 3, 1.0, 0.0, false, false) }));
+    ii.extend(run(10));
+    scenarios.push(sc("i_wall_bends_away", Vec3::new(8.5, -0.5, 0.5), ii));
+    // J: crouch detaches; a wall too far to grab, one below the minimum heights, no ground clearance.
+    let mut jj = run(8);
+    jj.push(Frame { crouch: true, ..fr(true, 0.0, 3, 1.0, 0.0, false, true) });
+    jj.extend(air(6));
+    jj.extend((0..6).map(|_| fr(true, 0.2, 3, 1.0, 0.0, false, false)));
+    jj.extend((0..6).map(|_| fr(true, 0.0, 1, 1.0, 0.0, false, false)));
+    jj.extend((0..6).map(|_| Frame { clear: false, ..fr(true, 0.0, 3, 1.0, 0.0, false, false) }));
+    scenarios.push(sc("j_detach_and_refusals", Vec3::new(8.0, -0.6, 0.5), jj));
+    // K and L: the player's percentages: short fast runs with weak kicks, and long slow runs with strong ones.
+    let mut kk = run(30);
+    kk.push(fr(true, 0.0, 3, 1.0, 0.0, true, false));
+    kk.extend(air(5));
+    scenarios.push(Scn { name: "k_scaled_50_85_35", v0: Vec3::new(8.0, -0.6, 1.0), settings: [0.5, 0.85, 0.35, 0.5], frames: kk.clone() });
+    scenarios.push(Scn { name: "l_scaled_150_130_180", v0: Vec3::new(8.0, -0.6, 1.0), settings: [1.5, 1.3, 1.8, 1.5], frames: kk });
+    // M: a slow approach below the minimum run speed, then a fast one moving away from the wall.
+    let mut mm = (0..6).map(|_| fr(true, 0.0, 3, 1.0, 0.0, false, false)).collect::<Vec<_>>();
+    mm.extend(air(4));
+    scenarios.push(sc("m_too_slow_to_start", Vec3::new(2.0, -0.2, 0.5), mm.clone()));
+    scenarios.push(sc("n_moving_away", Vec3::new(8.0, 2.5, 0.5), mm));
+
+    g.push_str("// Per scenario: start velocity and the player's percentages, then one row per frame.\n// [hasReading, nx,ny,nz, dist, heights, mf, mr, fx, fy, jump, crouch, groundClear, dt, outx,outy,outz, running, ended, started]\n");
     g.push_str("public func CyberfallGoldenScenarios() -> array<array<array<Float>>> {\n  let all: array<array<array<Float>>>;\n  let s: array<array<Float>>;\n");
-    for (name, v0, frames) in &scenarios {
+    for scn in &scenarios {
         let mut bridge = Bridge::new();
-        let mut v = *v0;
-        writeln!(g, "  // {name}\n  ArrayClear(s);\n  ArrayPush(s, {});", row(&[v.x, v.y, v.z])).unwrap();
-        for fr in frames {
+        bridge.set_settings(true, false, scn.settings[0], scn.settings[1], scn.settings[2], scn.settings[3]);
+        let mut v = scn.v0;
+        writeln!(g, "  // {}\n  ArrayClear(s);\n  ArrayPush(s, {});", scn.name, row(&[v.x, v.y, v.z, scn.settings[0], scn.settings[1], scn.settings[2], scn.settings[3]])).unwrap();
+        for fr in &scn.frames {
             bridge.set_velocity(v.x, v.y, v.z);
-            bridge.set_reading(fr.has, wall.x, wall.y, wall.z, fr.dist, fr.heights);
-            bridge.set_input(fr.mf, fr.mr, 1.0, 0.0, fr.jump, fr.crouch);
+            bridge.set_reading(fr.has, fr.nx, fr.ny, 0.0, fr.dist, fr.heights);
+            bridge.set_input(fr.mf, fr.mr, fr.fx, fr.fy, fr.jump, fr.crouch);
             let was = bridge.running();
-            let running = bridge.step(true, DT);
+            let running = bridge.step(fr.clear, fr.dt);
             if !running && !was && bridge.ended() != 1 {
-                bridge.advance_air(DT);
+                bridge.advance_air(fr.dt);
             }
             v = bridge.velocity();
-            writeln!(g, "  ArrayPush(s, {});", row(&[fr.has as u8 as f32, wall.x, wall.y, wall.z, fr.dist, fr.heights as f32, fr.mf, fr.mr, 1.0, 0.0, fr.jump as u8 as f32, fr.crouch as u8 as f32, 1.0, DT, v.x, v.y, v.z, running as u8 as f32, bridge.ended() as f32, bridge.started() as u8 as f32])).unwrap();
+            writeln!(g, "  ArrayPush(s, {});", row(&[fr.has as u8 as f32, fr.nx, fr.ny, 0.0, fr.dist, fr.heights as f32, fr.mf, fr.mr, fr.fx, fr.fy, fr.jump as u8 as f32, fr.crouch as u8 as f32, fr.clear as u8 as f32, fr.dt, v.x, v.y, v.z, running as u8 as f32, bridge.ended() as f32, bridge.started() as u8 as f32])).unwrap();
         }
         g.push_str("  ArrayPush(all, s);\n");
     }

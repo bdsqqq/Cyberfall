@@ -81,7 +81,7 @@ public func CyberfallSelfTest() -> String {
   while si < ArraySize(scenarios) {
     let s: array<array<Float>> = scenarios[si];
     let wall: ref<CfWall> = new CfWall();
-    wall.Init(k);
+    wall.Init(k.Scaled(s[0][3], s[0][4], s[0][5], s[0][6]));
     wall.velocity = CfV(s[0][0], s[0][1], s[0][2]);
     let fi: Int32 = 1;
     while fi < ArraySize(s) {
