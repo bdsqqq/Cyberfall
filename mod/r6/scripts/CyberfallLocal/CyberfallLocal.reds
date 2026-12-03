@@ -99,6 +99,7 @@ public class CyberfallLocalSettings extends ScriptableSystem {
   public func Apply() -> Void {
     CyberfallWallSetSettings(this.wallEnabled, this.needsPerk,
       this.wallLength / 100.0, this.wallSpeed / 100.0, this.kickStrength / 100.0, this.cameraTilt / 100.0);
+    CyberfallShadowSystem.Get(this.GetGameInstance()).SetScale(this.wallLength / 100.0, this.wallSpeed / 100.0, this.kickStrength / 100.0, this.cameraTilt / 100.0);
     CyberfallSlideSetSettings(this.slideEnabled, this.slideSpeed / 100.0);
   }
 

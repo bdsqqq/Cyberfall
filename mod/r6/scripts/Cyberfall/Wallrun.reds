@@ -92,8 +92,10 @@ public func OnEnter(stateContext: ref<StateContext>, scriptInterface: ref<StateG
   if this.IsTouchingGround(scriptInterface) {
     CyberfallLog("land", "\"v\":" + CyberfallVec(DefaultTransition.GetLinearVelocity(scriptInterface)) + ",\"landing\":" + IntToString(stateContext.GetIntParameter(n"LandingType", true)) + "," + CyberfallHost(stateContext, scriptInterface, 0.0));
     CyberfallWallTouchedGround();
+    CyberfallShadowGround(scriptInterface.GetGame());
   } else {
     CyberfallWallAirDash();
+    CyberfallShadowAirDash(scriptInterface.GetGame());
   };
   CyberfallLevelCamera(scriptInterface);
 }
@@ -141,6 +143,7 @@ private final func CyberfallWallUpdate(timeDelta: Float, stateContext: ref<State
   if !CyberfallIsWallrunAirState(state) || this.IsTouchingGround(scriptInterface) || !CyberfallMayWallrun(scriptInterface) {
     if wasRunning {
       CyberfallWallReset();
+      CyberfallShadowReset(scriptInterface.GetGame());
       this.CyberfallRestoreGravity(stateContext, scriptInterface);
       CyberfallLevelCamera(scriptInterface);
     };
@@ -148,6 +151,7 @@ private final func CyberfallWallUpdate(timeDelta: Float, stateContext: ref<State
   };
   if wasRunning && Equals(state, n"dodgeAir") {
     CyberfallWallReset();
+    CyberfallShadowReset(scriptInterface.GetGame());
     this.CyberfallRestoreGravity(stateContext, scriptInterface);
     return;
   };
@@ -166,15 +170,19 @@ private final func CyberfallWallUpdate(timeDelta: Float, stateContext: ref<State
     jumps.valid ? jumps.value : -1,
     dodges.valid ? dodges.value : -1);
   CyberfallWallSetVelocity(velocity.X, velocity.Y, velocity.Z);
-  CyberfallWallSetInput(
-    scriptInterface.GetActionValue(n"MoveY"),
-    scriptInterface.GetActionValue(n"MoveX"),
-    facing.X,
-    facing.Y,
-    scriptInterface.IsActionJustPressed(n"Jump"),
-    scriptInterface.IsActionJustPressed(n"Crouch") || scriptInterface.IsActionJustTapped(n"ToggleCrouch"));
+  let shadowIn: ref<CfInput> = new CfInput();
+  shadowIn.forward = scriptInterface.GetActionValue(n"MoveY");
+  shadowIn.right = scriptInterface.GetActionValue(n"MoveX");
+  shadowIn.facingX = facing.X;
+  shadowIn.facingY = facing.Y;
+  shadowIn.jump = scriptInterface.IsActionJustPressed(n"Jump");
+  shadowIn.crouch = scriptInterface.IsActionJustPressed(n"Crouch") || scriptInterface.IsActionJustTapped(n"ToggleCrouch");
+  CyberfallWallSetInput(shadowIn.forward, shadowIn.right, shadowIn.facingX, shadowIn.facingY, shadowIn.jump, shadowIn.crouch);
 
-  let running: Bool = CyberfallWallStep(this.CyberfallGroundClear(scriptInterface, position), timeDelta);
+  let groundClear: Bool = this.CyberfallGroundClear(scriptInterface, position);
+  let running: Bool = CyberfallWallStep(groundClear, timeDelta);
+  CyberfallShadowSystem.Get(scriptInterface.GetGame()).Compare(scriptInterface.GetGame(), shadowIn, velocity, groundClear, timeDelta, running, CyberfallWallEnded(), CyberfallWallStarted(),
+    new Vector4(CyberfallWallVelocityX(), CyberfallWallVelocityY(), CyberfallWallVelocityZ(), 0.0));
   CyberfallInterruptReloadOnWall(stateContext, scriptInterface);
   if CyberfallWallRefreshAirMoves() {
     stateContext.SetPermanentIntParameter(n"currentNumberOfJumps", 0, true);
@@ -183,6 +191,7 @@ private final func CyberfallWallUpdate(timeDelta: Float, stateContext: ref<State
   };
   if !running && !wasRunning && CyberfallWallEnded() != 1 {
     CyberfallWallAdvanceAir(timeDelta);
+    CyberfallShadowAdvance(scriptInterface.GetGame(), timeDelta);
     this.CyberfallApplyCameraRoll(scriptInterface, timeDelta);
     return;
   };
@@ -231,6 +240,7 @@ private final func CyberfallReadWall(scriptInterface: ref<StateGameScriptInterfa
   let seen: Int32 = 0;
   if Vector4.Length2D(velocity) < 0.01 {
     CyberfallWallSetReading(false, 0.0, 0.0, 0.0, 0.0, 0);
+    CyberfallShadowReading(scriptInterface.GetGame(), false, 0.0, 0.0, 0.0, 0.0, 0);
     return;
   };
   ArrayPush(directions, side);
@@ -262,6 +272,7 @@ private final func CyberfallReadWall(scriptInterface: ref<StateGameScriptInterfa
   };
   if bestDistance >= 1000.0 {
     CyberfallWallSetReading(false, 0.0, 0.0, 0.0, 0.0, 0);
+    CyberfallShadowReading(scriptInterface.GetGame(), false, 0.0, 0.0, 0.0, 0.0, 0);
     return;
   };
   for facing in facings {
@@ -270,6 +281,7 @@ private final func CyberfallReadWall(scriptInterface: ref<StateGameScriptInterfa
     };
   };
   CyberfallWallSetReading(true, best.normal.X, best.normal.Y, best.normal.Z, MaxF(bestDistance, 0.0), seen);
+  CyberfallShadowReading(scriptInterface.GetGame(), true, best.normal.X, best.normal.Y, best.normal.Z, MaxF(bestDistance, 0.0), seen);
 }
 
 @addMethod(LocomotionAirEvents)

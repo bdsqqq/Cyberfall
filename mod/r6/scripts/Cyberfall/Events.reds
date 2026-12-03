@@ -35,6 +35,7 @@ public func CyberfallLogSession(stateContext: ref<StateContext>) -> Void {
   };
   stateContext.SetPermanentBoolParameter(n"cyberfallSessionLogged", true, true);
   CyberfallLog("session", "\"build\":\"script-log-v2\"");
+  CyberfallLog("selftest", CyberfallSelfTest());
 }
 
 // kind: 1 run start, 2 kick, 3 slide.
