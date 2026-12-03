@@ -151,3 +151,14 @@ private final func CyberfallGroundNormal(scriptInterface: ref<StateGameScriptInt
   };
   return new Vector4(0.0, 0.0, 0.0, 0.0);
 }
+
+// Hard and very hard landings become regular ones when the landing slides. Death landings are untouched.
+public func CyberfallSlideSoftenLanding(stateContext: ref<StateContext>) -> Void {
+  let landing: Int32 = stateContext.GetIntParameter(n"LandingType", true);
+  if landing != EnumInt(LandingType.Hard) && landing != EnumInt(LandingType.VeryHard) {
+    return;
+  };
+  if CyberfallSlideEnabled() && CyberfallSlideWantsLanding() {
+    stateContext.SetPermanentIntParameter(n"LandingType", EnumInt(LandingType.Regular), true);
+  };
+}

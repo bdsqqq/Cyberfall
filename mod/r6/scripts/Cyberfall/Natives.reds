@@ -22,19 +22,11 @@ public native func CyberfallWallAdvanceAir(dt: Float) -> Void;
 public native func CyberfallWallTouchedGround() -> Void;
 public native func CyberfallWallReset() -> Void;
 public native func CyberfallWallAirDash() -> Void;
-public native func CyberfallWallSetAhead(blocked: Bool, distance: Float, clearance: Float) -> Void;
 public native func CyberfallWallMaxNormalZ() -> Float;
-public native func CyberfallWallBumpLookahead() -> Float;
-public native func CyberfallWallBumpMaxClearance() -> Float;
 // Radians
 public native func CyberfallWallCameraRoll(dt: Float) -> Float;
 public native func CyberfallWallGroundClearance() -> Float;
 public native func CyberfallWallStickDistance() -> Float;
-// Charge-jump legs: the wall kick waits for Jump to be let go and grows with the hold.
-public native func CyberfallWallSetCharge(hasChargeJump: Bool, jumpHeld: Bool) -> Void;
-public native func CyberfallWallCharging() -> Bool;
-// Charge tier of the most recent kick: 0 normal, 3 full.
-public native func CyberfallWallChargeTier() -> Int32;
 // Event log (red4ext/logs/cyberfall-events-*.jsonl): the game's own numbers, each air frame.
 public native func CyberfallWallSetContext(maxSpeed: Float, jumpsUsed: Int32, airDodgesUsed: Int32) -> Void;
 // 2 = double jump (the air dash is noted by CyberfallWallAirDash).

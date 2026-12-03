@@ -43,7 +43,7 @@ private let m_cyberfallGravityOff: Bool;
 protected func OnUpdate(timeDelta: Float, stateContext: ref<StateContext>, scriptInterface: ref<StateGameScriptInterface>) -> Void {
   wrappedMethod(timeDelta, stateContext, scriptInterface);
   CyberfallSlideNoteAirFrame(timeDelta, stateContext, scriptInterface);
-  CyberfallSoftenLanding(stateContext, scriptInterface);
+  CyberfallSlideSoftenLanding(stateContext);
   this.CyberfallWallUpdate(timeDelta, stateContext, scriptInterface);
 }
 
@@ -53,10 +53,10 @@ public func OnExit(stateContext: ref<StateContext>, scriptInterface: ref<StateGa
   wrappedMethod(stateContext, scriptInterface);
 }
 
-// Charge-jump legs charge the wall kick, so the game's charge jump stays off on walls.
+// The game's charge jump stays off on walls and just after leaving one.
 @wrapMethod(ChargeJumpDecisions)
 protected const func EnterCondition(const stateContext: ref<StateContext>, const scriptInterface: ref<StateGameScriptInterface>) -> Bool {
-  if CyberfallWallIsRunning() || CyberfallWallCharging() || CyberfallWallEnded() == 1 || CyberfallWallKickWindow() {
+  if CyberfallWallIsRunning() || CyberfallWallEnded() == 1 || CyberfallWallKickWindow() {
     return false;
   };
   return wrappedMethod(stateContext, scriptInterface);
@@ -171,11 +171,7 @@ private final func CyberfallWallUpdate(timeDelta: Float, stateContext: ref<State
     scriptInterface.IsActionJustPressed(n"Jump"),
     scriptInterface.IsActionJustPressed(n"Crouch") || scriptInterface.IsActionJustTapped(n"ToggleCrouch"));
 
-  CyberfallWallSetCharge(scriptInterface.HasStatFlag(gamedataStatType.HasChargeJump), scriptInterface.GetActionValue(n"Jump") > 0.0);
   let running: Bool = CyberfallWallStep(this.CyberfallGroundClear(scriptInterface, position), timeDelta);
-  if CyberfallWallEnded() == 1 && CyberfallWallChargeTier() == 3 {
-    this.CyberfallFullChargeFeedback(scriptInterface);
-  };
   CyberfallInterruptReloadOnWall(stateContext, scriptInterface);
   if CyberfallWallRefreshAirMoves() {
     stateContext.SetPermanentIntParameter(n"currentNumberOfJumps", 0, true);
@@ -220,7 +216,6 @@ private final func CyberfallReadWall(scriptInterface: ref<StateGameScriptInterfa
   let nearest: Float;
   let nearestFacing: Vector4;
   let seen: Int32 = 0;
-  CyberfallWallSetAhead(false, 0.0, 0.0);
   if Vector4.Length2D(velocity) < 0.01 {
     CyberfallWallSetReading(false, 0.0, 0.0, 0.0, 0.0, 0);
     return;
@@ -262,63 +257,6 @@ private final func CyberfallReadWall(scriptInterface: ref<StateGameScriptInterfa
     };
   };
   CyberfallWallSetReading(true, best.normal.X, best.normal.Y, best.normal.Z, MaxF(bestDistance, 0.0), seen);
-  if running {
-    this.CyberfallProbeAhead(queries, position, velocity, best, bestDistance + radius, heights, radius);
-  };
-}
-
-// Anything sticking out of the wall ahead, and how far out V has to go to get around it.
-@addMethod(LocomotionAirEvents)
-private final func CyberfallProbeAhead(queries: ref<SpatialQueriesSystem>, position: Vector4, velocity: Vector4, wall: TraceResult, centreToWall: Float, heights: array<Float>, radius: Float) -> Void {
-  let away: Vector4 = Vector4.Normalize2D(Vector4.Vector3To4(wall.normal));
-  let along: Vector4 = velocity - away * Vector4.Dot2D(velocity, away);
-  let tangent: Vector4 = Vector4.Normalize2D(along);
-  let look: Float = radius + Vector4.Length2D(along) * CyberfallWallBumpLookahead();
-  let wallPoint: Vector4 = position - away * centreToWall;
-  let blocked: Float = this.CyberfallFirstBlock(queries, wallPoint, away, tangent, 0.05, look, heights);
-  let clearance: Float = -1.0;
-  let tries: array<Float>;
-  if blocked < 0.0 {
-    return;
-  };
-  ArrayPush(tries, 0.15);
-  ArrayPush(tries, 0.3);
-  ArrayPush(tries, CyberfallWallBumpMaxClearance());
-  for offset in tries {
-    if clearance < 0.0 && this.CyberfallFirstBlock(queries, wallPoint, away, tangent, offset, look, heights) < 0.0 {
-      clearance = offset;
-    };
-  };
-  CyberfallWallSetAhead(true, MaxF(blocked - 0.1, 0.0), clearance);
-}
-
-// Distance to the first face blocking a line `offset` out from the wall, or -1.
-@addMethod(LocomotionAirEvents)
-private final func CyberfallFirstBlock(queries: ref<SpatialQueriesSystem>, wallPoint: Vector4, away: Vector4, tangent: Vector4, offset: Float, look: Float, heights: array<Float>) -> Float {
-  let hit: TraceResult;
-  let from: Vector4;
-  let distance: Float;
-  let nearest: Float = -1.0;
-  for height in heights {
-    from = wallPoint + away * offset + new Vector4(0.0, 0.0, height, 0.0);
-    if queries.SyncRaycastByCollisionGroup(from, from + tangent * look, n"Static", hit, true, false) {
-      if Vector4.Dot2D(Vector4.Vector3To4(hit.normal), tangent) < -0.5 {
-        distance = Vector4.Distance(from, Vector4.Vector3To4(hit.position));
-        if nearest < 0.0 || distance < nearest {
-          nearest = distance;
-        };
-      };
-    };
-  };
-  return nearest;
-}
-
-// The game's charge-jump feedback, without its pressure wave.
-@addMethod(LocomotionAirEvents)
-private final func CyberfallFullChargeFeedback(scriptInterface: ref<StateGameScriptInterface>) -> Void {
-  this.StartEffect(scriptInterface, n"charged_jump");
-  this.PlaySound(n"lcm_player_double_jump", scriptInterface);
-  DefaultTransition.PlayRumble(scriptInterface, "medium_fast");
 }
 
 @addMethod(LocomotionAirEvents)
