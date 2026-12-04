@@ -48,3 +48,18 @@ Neutral and into-wall friction are deliberately unchanged until the new `sec` co
 
 Log lines: `pose_caps`, extended `run_start` / `run_end`, `pose_kick`, `pose_api`, `pose_leak`, `pose_sample`,
 `flight_end.ik`.
+
+## session 4 Dec (rig runs, judged from recorded frames by a vision model; none of it by the player yet)
+
+Levers tried in game on z2e, all with the camera pitched down:
+- `HoverJumpData` state 1 at run start: knees tuck briefly, then the walk-like swing returns. Pre-entered before the sprint: same.
+- `Scene.tier` 3: legs occluded, arms stretched and lifted (would break the hand pose). Dropped.
+- A pushed `Dodge` event from Lua: no visible effect, so Lua-pushed events may not match vanilla's.
+- IK request priority 200 instead of -100: looks closer to no IK than -100. Reverted.
+
+IK-only modes, per the judge: C slow glide (stride base 1.50, low foot) is the clearest use of the wall (2 reaches in
+1.03 s against 3 for the old glide); D skate (two fixed feet) is calmer, a held stance with one knee flex, but reads
+less like a wallrun. The knee still pumps with C, as predicted (the solver's pole is the animated knee).
+Self-test: 5539 pass, 0 fail in game with the corrected expectations.
+
+Untried: E5 (override `playerLocomotion` each frame to hold `Jump/fall`), foot orientation (weight 1).
