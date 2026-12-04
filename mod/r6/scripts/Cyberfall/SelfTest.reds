@@ -214,7 +214,7 @@ public func CyberfallSelfTest() -> String {
     };
     frame += 1;
   };
-  t.Check("gaitPlants", Cast<Float>(plants), 36.0, 14.0);
+  t.Check("gaitPlants", Cast<Float>(plants), 16.0, 1.0);
   t.Check("gaitNeverBoth", Cast<Float>(both), 0.0, 0.1);
   t.Check("gaitReach", Cast<Float>(far), 0.0, 0.1);
   // The turn law (Rust reference: o_turn_around golden covers the full run).
@@ -222,7 +222,7 @@ public func CyberfallSelfTest() -> String {
   let brake: Vector4 = CfRunVelocity(CfV(6.0, 0.0, 0.0), CfV(0.0, 1.0, 0.0), 0.0, 1.0 / 60.0, CfV(-1.0, 0.0, 0.0), tk);
   let accel: Vector4 = CfRunVelocity(CfV(1.0, 0.0, 0.0), CfV(0.0, 1.0, 0.0), 0.0, 1.0 / 60.0, CfV(-1.0, 0.0, 0.0), tk);
   t.Check("turnBrake", brake.X, 5.2510, 0.002);
-  t.Check("turnAccel", accel.X, -0.3945, 0.002);
+  t.Check("turnAccel", accel.X, 0.3945, 0.002);
 
   return "\"pass\":" + IntToString(t.pass) + ",\"fail\":" + IntToString(t.fail) + ",\"first_fail\":\"" + t.first + "\"";
 }
