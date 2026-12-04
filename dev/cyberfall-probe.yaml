@@ -18,10 +18,21 @@ playerStateMachineLocomotion.fall.transitionTo:
 playerStateMachineLocomotion.fall.transitionCondition:
   - !prepend ""
 
-playerStateMachineLocomotion.cyberfallProbe.stateType: Locomotion_Air
-playerStateMachineLocomotion.cyberfallProbe.stateBodyClassName: LocomotionSimple
-playerStateMachineLocomotion.cyberfallProbe.scriptedDecisionsClassName: CyberfallProbeDecisions
-playerStateMachineLocomotion.cyberfallProbe.scriptedEventsClassName: CyberfallProbeEvents
+# Most flights go jump -> land and never visit fall, so enter from jump and doubleJump too
+# (FreeRunner does the same for its own states).
+playerStateMachineLocomotion.jump.transitionTo:
+  - !prepend cyberfallProbe
+playerStateMachineLocomotion.jump.transitionCondition:
+  - !prepend ""
+playerStateMachineLocomotion.doubleJump.transitionTo:
+  - !prepend cyberfallProbe
+playerStateMachineLocomotion.doubleJump.transitionCondition:
+  - !prepend ""
+
+playerStateMachineLocomotion.cyberfallProbe.stateType: { $type: String, $value: "Locomotion_Air" }
+playerStateMachineLocomotion.cyberfallProbe.stateBodyClassName: { $type: String, $value: "LocomotionSimple" }
+playerStateMachineLocomotion.cyberfallProbe.scriptedDecisionsClassName: { $type: String, $value: "CyberfallProbeDecisions" }
+playerStateMachineLocomotion.cyberfallProbe.scriptedEventsClassName: { $type: String, $value: "CyberfallProbeEvents" }
 playerStateMachineLocomotion.cyberfallProbe.alias:
   { $type: "array:CName", $value: [ "" ] }
 playerStateMachineLocomotion.cyberfallProbe.hasEnterCondition: true
@@ -30,13 +41,13 @@ playerStateMachineLocomotion.cyberfallProbe.hasOnEnter: true
 playerStateMachineLocomotion.cyberfallProbe.hasOnExit: true
 playerStateMachineLocomotion.cyberfallProbe.hasOnUpdate: true
 playerStateMachineLocomotion.cyberfallProbe.hasInternalEnterCondition: true
-playerStateMachineLocomotion.cyberfallProbe.onEnterCameraParamsName: Default
+playerStateMachineLocomotion.cyberfallProbe.onEnterCameraParamsName: { $type: CName, $value: "Default" }
 playerStateMachineLocomotion.cyberfallProbe.upwardsGravity: -16.0
 playerStateMachineLocomotion.cyberfallProbe.downwardsGravity: -16.0
 playerStateMachineLocomotion.cyberfallProbe.defaultGravity: -16.0
 playerStateMachineLocomotion.cyberfallProbe.capsuleHeight: 1.8
 playerStateMachineLocomotion.cyberfallProbe.capsuleRadius: 0.4
-playerStateMachineLocomotion.cyberfallProbe.collisionFilterPresetName: Player Collision
+playerStateMachineLocomotion.cyberfallProbe.collisionFilterPresetName: { $type: CName, $value: "Player Collision" }
 playerStateMachineLocomotion.cyberfallProbe.regularLandingHeight: 0.2
 playerStateMachineLocomotion.cyberfallProbe.safeLandingHeight: 1.0
 playerStateMachineLocomotion.cyberfallProbe.hardLandingHeight: 5.0
@@ -44,9 +55,9 @@ playerStateMachineLocomotion.cyberfallProbe.veryHardLandingHeight: 10.0
 playerStateMachineLocomotion.cyberfallProbe.deathLanding: 20.0
 playerStateMachineLocomotion.cyberfallProbe.minFallHeightToConsiderInputToggles: 0.1
 playerStateMachineLocomotion.cyberfallProbe.numberOfMultiJumps: 1
-playerStateMachineLocomotion.cyberfallProbe.animationStateName: fall
-playerStateMachineLocomotion.cyberfallProbe.forceInputContext: ""
-playerStateMachineLocomotion.cyberfallProbe.affinity: ""
+playerStateMachineLocomotion.cyberfallProbe.animationStateName: { $type: String, $value: "fall" }
+playerStateMachineLocomotion.cyberfallProbe.forceInputContext: { $type: CName, $value: "" }
+playerStateMachineLocomotion.cyberfallProbe.affinity: { $type: CName, $value: "" }
 playerStateMachineLocomotion.cyberfallProbe.transitionTo:
   { $type: "array:String", $value: [ "toForceState", "toStatusEffect", "regularLand", "hardLand", "veryHardLand", "deathLand", "fall" ] }
 playerStateMachineLocomotion.cyberfallProbe.transitionCondition:
