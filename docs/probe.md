@@ -4,7 +4,7 @@ Question: does the engine honour a locomotion state defined by TweakXL? Fable's 
 own states only if so; if not, the wrappers stay.
 
 1. Copy `dev/cyberfall-probe.yaml` into `r6/tweaks/Cyberfall/`. Start the game; load a save.
-2. In the CET console: `Game.GetQuestsSystem():SetFactStr("cyberfall_probe", 1)`, then jump or fall.
+2. Automatic: `Cyberfall.probeAuto: true` in the yaml arms it on the first five flights over 0.4 s (`probe_arm` lines). Manual alternative, in the CET console: `Game.GetQuestsSystem():SetFactStr("cyberfall_probe", 1)`, then jump or fall.
 3. Repeat 5 times. Quit from the menu. Send `gamelog.log` and `r6/logs/redscript_rCURRENT.log`
    (`tools/extract-log` pulls the `probe_*` lines).
 4. Delete `cyberfall-probe.yaml` afterwards.

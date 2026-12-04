@@ -4,6 +4,9 @@
 # TweakXL does not inherit free groups, so every flat the state needs is written out here
 # (from baseState, baseLocomotionState and locomotionAir in the vanilla tweak dump).
 
+# Handheld mode: arms the probe on the first five flights, no console needed.
+Cyberfall.probeAuto: true
+
 playerStateMachineDefinitions.Locomotion.states:
   - !append-once cyberfallProbe
 

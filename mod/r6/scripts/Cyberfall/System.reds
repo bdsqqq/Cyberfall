@@ -20,6 +20,9 @@ public class CyberfallSystem extends ScriptableSystem {
   private let fKicks: Int32;
   private let fDj: Int32;
   private let fDash: Int32;
+  // Dev probe: with Cyberfall.probeAuto true (set by dev/cyberfall-probe.yaml) the first five flights
+  // longer than 0.4 s arm the probe themselves, so a handheld without a keyboard can run it.
+  private let probeTrials: Int32;
 
   public static func Get(game: GameInstance) -> ref<CyberfallSystem> {
     return GameInstance.GetScriptableSystemsContainer(game).Get(NameOf<CyberfallSystem>()) as CyberfallSystem;
@@ -95,6 +98,11 @@ public class CyberfallSystem extends ScriptableSystem {
       this.fDash = 0;
     };
     this.fT += dt;
+    if this.fT >= 0.4 && this.fT - dt < 0.4 && this.probeTrials < 5 && TweakDBInterface.GetBool(t"Cyberfall.probeAuto", false) {
+      this.probeTrials += 1;
+      GameInstance.GetQuestsSystem(this.GetGameInstance()).SetFactStr("cyberfall_probe", 1);
+      CyberfallLog("probe_arm", "\"n\":" + IntToString(this.probeTrials));
+    };
     this.fDist += h * dt;
     this.fPeak = MaxF(this.fPeak, h);
   }
