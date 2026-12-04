@@ -1,0 +1,2 @@
+# DEV ONLY (test rig on z2e). Makes CFEV lines flush to the CET log as they happen.
+Cyberfall.liveLog: true

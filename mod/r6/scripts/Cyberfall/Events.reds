@@ -11,8 +11,17 @@ public func CyberfallVec(v: Vector4) -> String {
   return "[" + CyberfallF(v.X) + "," + CyberfallF(v.Y) + "," + CyberfallF(v.Z) + "]";
 }
 
+// With Cyberfall.liveLog true (dev/harness/cyberfall-harness.yaml, test rig only) each line is also kept in a
+// ring buffer on CyberfallSystem, which the rig's CET mod drains to a file while the game runs.
 public func CyberfallLog(ev: String, body: String) -> Void {
-  FTLog("CFEV {\"ev\":\"" + ev + "\"," + body + "}");
+  let line: String = "CFEV {\"ev\":\"" + ev + "\"," + body + "}";
+  FTLog(line);
+  if TweakDBInterface.GetBool(t"Cyberfall.liveLog", false) {
+    let sys: ref<CyberfallSystem> = CyberfallSystem.Get(GetGameInstance());
+    if IsDefined(sys) {
+      sys.PushLine(line);
+    };
+  };
 }
 
 // Stat values the host's own air control reads, the stick, the locomotion state and the frame time.

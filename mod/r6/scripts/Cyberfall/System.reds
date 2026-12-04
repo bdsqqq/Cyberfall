@@ -60,6 +60,22 @@ public class CyberfallSystem extends ScriptableSystem {
     return this.slide;
   }
 
+  // Test rig: the last lines logged, oldest first. DrainLines hands them over and empties the buffer.
+  private let lines: array<String>;
+
+  public final func PushLine(line: String) -> Void {
+    ArrayPush(this.lines, line);
+    if ArraySize(this.lines) > 600 {
+      ArrayErase(this.lines, 0);
+    };
+  }
+
+  public final func DrainLines() -> array<String> {
+    let out: array<String> = this.lines;
+    ArrayClear(this.lines);
+    return out;
+  }
+
   public final func Pose() -> ref<CfPose> {
     this.Ensure();
     return this.pose;
