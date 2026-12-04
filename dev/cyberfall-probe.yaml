@@ -8,10 +8,12 @@ playerStateMachineDefinitions.Locomotion.states:
   - !append-once cyberfallProbe
 
 # fall may enter the probe; its EnterCondition (CyberfallProbeDecisions) decides.
+# FreeRunner (Nexus 24402, states in Locomotion) uses !prepend for transitions out of fall, so prepend too:
+# evaluation is in array order.
 playerStateMachineLocomotion.fall.transitionTo:
-  - !append-once cyberfallProbe
+  - !prepend cyberfallProbe
 playerStateMachineLocomotion.fall.transitionCondition:
-  - !append ""
+  - !prepend ""
 
 playerStateMachineLocomotion.cyberfallProbe.stateType: Locomotion_Air
 playerStateMachineLocomotion.cyberfallProbe.stateBodyClassName: LocomotionSimple
@@ -39,10 +41,15 @@ playerStateMachineLocomotion.cyberfallProbe.veryHardLandingHeight: 10.0
 playerStateMachineLocomotion.cyberfallProbe.deathLanding: 20.0
 playerStateMachineLocomotion.cyberfallProbe.minFallHeightToConsiderInputToggles: 0.1
 playerStateMachineLocomotion.cyberfallProbe.numberOfMultiJumps: 1
+playerStateMachineLocomotion.cyberfallProbe.animationStateName: fall
+playerStateMachineLocomotion.cyberfallProbe.forceInputContext: ""
+playerStateMachineLocomotion.cyberfallProbe.affinity: ""
 playerStateMachineLocomotion.cyberfallProbe.transitionTo:
-  { $type: "array:String", $value: [ "regularLand", "hardLand", "veryHardLand", "deathLand", "fall" ] }
+  { $type: "array:String", $value: [ "toForceState", "toStatusEffect", "regularLand", "hardLand", "veryHardLand", "deathLand", "fall" ] }
 playerStateMachineLocomotion.cyberfallProbe.transitionCondition:
-  { $type: "array:String", $value: [ "=", "=", "=", "=", "ToFall" ] }
+  { $type: "array:String", $value: [ "", "", "=", "=", "=", "=", "ToFall" ] }
+playerStateMachineLocomotion.cyberfallProbe.transitionConditionOverridesEnterCondition:
+  { $type: "array:Bool", $value: [ false, false, false, false, false, false, true ] }
 
 # The stat group the base class applies for a state named cyberfallProbe.
 PlayerLocomotion.player_locomotion_data_CyberfallProbe:

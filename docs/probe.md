@@ -13,5 +13,7 @@ Pass: no TweakXL errors in its log; `probe_enter` on the first fall after arming
 regains control and lands normally; no `probe_*` lines while unarmed.
 Fail: CET shows the appended state but no `probe_enter`. Then drop the own-state idea and keep the wrappers.
 
+Precedent: FreeRunner (Nexus 24402, closed source, AI Assisted) adds 11 states to `Locomotion` this way, with `LocomotionSimple`, `Locomotion_Air`, a `player_locomotion_data_Frr*` stat group named after the state, and `!prepend` into `fall`. The probe copies those choices.
+
 Unverified: the transition condition strings (`""`, `=`, a named function) are inferred from the
 dump. If TweakXL rejects the appended `""`, name a condition instead.
