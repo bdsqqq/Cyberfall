@@ -194,7 +194,7 @@ public class CfPose {
 
   public final func BeginRun(mode: Int32, sampling: Bool) -> Void {
     this.mode = mode;
-    this.k = mode == 2 ? CfSlowPoseK() : CfDefaultPoseK();
+    this.k = mode >= 2 ? CfSlowPoseK() : CfDefaultPoseK();
     this.sampling = sampling;
     this.gait.Reset();
     this.adds = 0;
@@ -354,6 +354,14 @@ public class CfPose {
     this.gait.phase = CfGaitAdvance(this.gait.phase, along * dt, stride);
     let lt: Vector4 = CfFootTarget(this.gait.left, this.gait.phase, stride, duty, p, n, t, f, gap, true, this.k);
     let rt: Vector4 = CfFootTarget(this.gait.right, this.gait.phase, stride, duty, p, n, t, f, gap, false, this.k);
+    if this.mode == 3 {
+      // Skate: no gait. The wall-side foot leads and sits low, the other trails higher; both fixed relative to V.
+      let nearRight: Bool = CfWallSide(n, f) > 0.0;
+      let lead: Vector4 = CfWallPoint(p, n, t, gap, CfV(0.22, 0.0, 0.22), this.k.footClear, this.k);
+      let trail: Vector4 = CfWallPoint(p, n, t, gap, CfV(-0.28, 0.0, 0.34), this.k.footClear, this.k);
+      lt = CfClampReach(CfJoint(p, f, true, this.k.hipHalf, this.k.hipHeight), nearRight ? trail : lead, this.k.legReach);
+      rt = CfClampReach(CfJoint(p, f, false, this.k.hipHalf, this.k.hipHeight), nearRight ? lead : trail, this.k.legReach);
+    };
     if this.gait.left.justPlanted || this.gait.right.justPlanted {
       this.gait.steps += 1;
     };
