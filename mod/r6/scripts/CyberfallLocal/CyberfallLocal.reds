@@ -49,9 +49,9 @@ public class CyberfallLocalSettings extends ScriptableSystem {
   @runtimeProperty("ModSettings.description", "What V's legs and hand do on a wall. Cycle swaps pose every 6 runs and names it on screen, for testing.")
   @runtimeProperty("ModSettings.displayValues.Cycle", "Cycle (test)")
   @runtimeProperty("ModSettings.displayValues.Off", "A: off")
-  @runtimeProperty("ModSettings.displayValues.Fall", "B: legs falling")
-  @runtimeProperty("ModSettings.displayValues.Step", "C: wall steps")
-  @runtimeProperty("ModSettings.displayValues.Glide", "D: wall glide")
+  @runtimeProperty("ModSettings.displayValues.Fall", "B: hover pose")
+  @runtimeProperty("ModSettings.displayValues.Step", "C: hover + glide")
+  @runtimeProperty("ModSettings.displayValues.Glide", "D: glide only")
   public let poseMode: CyberfallPoseSetting = CyberfallPoseSetting.Cycle;
 
   @runtimeProperty("ModSettings.mod", "Cyberfall")

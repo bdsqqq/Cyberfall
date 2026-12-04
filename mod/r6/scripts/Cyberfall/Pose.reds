@@ -144,6 +144,9 @@ public class CfPose {
   public let deferred: Int32;
   public let apiFails: Int32;
   public let asserted: Bool;
+  // True while the hover feature (HoverJumpData.state 1) is on for the graph; Release sends state 2, which exits it.
+  public let sigOn: Bool;
+  public let sigAdds: Int32;
   public let sampling: Bool;
   public let runTime: Float;
   public let dist: Float;
@@ -198,6 +201,7 @@ public class CfPose {
     this.deferred = 0;
     this.apiFails = 0;
     this.asserted = false;
+    this.sigOn = false;
     this.runTime = 0.0;
     this.dist = 0.0;
     this.handFrames = 0;
@@ -234,7 +238,7 @@ public class CfPose {
     let target: ref<CfIkTarget> = new CfIkTarget();
     let evt: ref<IKTargetAddEvent> = new IKTargetAddEvent();
     evt.bodyPart = chain;
-    if this.mode == 3 {
+    if this.mode >= 2 {
       // Follows V; the offset is rewritten every run frame. If the offset were ignored the target
       // would sit at V's own origin, never left behind in the world.
       target.provider = IPositionProvider.CreateEntityPositionProvider(player);
@@ -286,19 +290,18 @@ public class CfPose {
     };
   }
 
-  // The pose signals the game's own graph reads for "in the air": the feature and events vanilla sends
-  // when it enters an air state, plus `Fall`, which vanilla only sends from the fall state.
-  private final func SendFallSignal(scriptInterface: ref<StateGameScriptInterface>) -> Void {
-    let feature: ref<AnimFeature_PlayerLocomotionStateMachine> = new AnimFeature_PlayerLocomotionStateMachine();
-    feature.inAirState = true;
-    if !scriptInterface.SetAnimationParameterFeature(n"LocomotionStateMachine", feature) {
-      this.Fail("SetAnimationParameterFeature");
-    };
-    if !scriptInterface.PushAnimationEvent(n"InAir") {
-      this.Fail("PushAnimationEvent:InAir");
-    };
-    if !scriptInterface.PushAnimationEvent(n"Fall") {
-      this.Fail("PushAnimationEvent:Fall");
+  // The graph's own hover pose: HoverJumpData.state 1 enters `HoverJump` from any state (thrusters_start, then
+  // thrusters_loop), independent of speed. State 2 leaves it through thrusters_end back to ground locomotion.
+  // (Read from the player's animgraph; the first game run is the proof.)
+  private final func SendHover(player: ref<PlayerPuppet>, state: Int32) -> Void {
+    let feature: ref<AnimFeature_HoverJumpData> = new AnimFeature_HoverJumpData();
+    feature.state = state;
+    AnimationControllerComponent.ApplyFeature(player, n"HoverJumpData", feature);
+    if state == 1 {
+      this.sigOn = true;
+      this.sigAdds += 1;
+    } else {
+      this.sigOn = false;
     };
   }
 
@@ -338,9 +341,11 @@ public class CfPose {
     };
     if !this.asserted {
       this.asserted = true;
-      this.SendFallSignal(scriptInterface);
+      if this.mode == 1 || this.mode == 2 {
+        this.SendHover(player, 1);
+      };
     };
-    if this.mode < 2 {
+    if this.mode == 1 {
       return;
     };
     let stride: Float = CfStride(along, this.k);
@@ -359,7 +364,7 @@ public class CfPose {
       this.rightFoot = null;
     } else {
       this.feetFrames += 1;
-      if this.mode == 3 {
+      if this.mode >= 2 {
         if !IsDefined(this.leftFoot) {
           this.leftFoot = this.Add(player, n"ikLeftLeg", lt, 0.10, 0.15);
           this.rightFoot = this.Add(player, n"ikRightLeg", rt, 0.10, 0.15);
@@ -401,13 +406,13 @@ public class CfPose {
       return;
     };
     if !IsDefined(this.hand) {
-      if keep && AbsF(side) >= this.k.sideOn && (this.mode == 3 || planted) {
+      if keep && AbsF(side) >= this.k.sideOn && (this.mode >= 2 || planted) {
         this.handRight = right;
         this.handSide = right ? 1 : -1;
         this.hand = this.Add(player, right ? n"ikRightArm" : n"ikLeftArm", point, 0.12, 0.15);
       };
     } else {
-      if this.mode == 3 {
+      if this.mode >= 2 {
         this.Move(player, this.hand, point);
       } else {
         if planted {
@@ -471,6 +476,9 @@ public class CfPose {
   // Take every target off. Safe to call at any time, from any state.
   public final func Release(player: ref<PlayerPuppet>) -> Int32 {
     let had: Int32 = this.Live();
+    if this.sigOn && IsDefined(player) {
+      this.SendHover(player, 2);
+    };
     if !IsDefined(player) {
       this.leftFoot = null;
       this.rightFoot = null;
@@ -518,6 +526,10 @@ public class CfPose {
       };
     };
     this.pending = keep;
+    if this.sigOn && (!running || this.frame - this.lastRunFrame > 2) {
+      this.SendHover(player, 2);
+      leaked += 1;
+    };
     if this.Live() > 0 && (!running || this.frame - this.lastRunFrame > 2) {
       leaked = this.Release(player);
     };
@@ -540,7 +552,7 @@ public class CfPose {
     let s: String = "{\"mode\":" + IntToString(this.mode) + ",\"adds\":" + IntToString(this.adds) + ",\"removes\":" + IntToString(this.removes)
       + ",\"deferred\":" + IntToString(this.deferred) + ",\"live\":" + IntToString(this.Live()) + ",\"steps\":" + IntToString(this.gait.steps)
       + ",\"dist\":" + CyberfallF(this.dist) + ",\"hand_frames\":" + IntToString(this.handFrames) + ",\"hand_side\":" + IntToString(this.handSide)
-      + ",\"feet_frames\":" + IntToString(this.feetFrames) + ",\"api_fail\":" + IntToString(this.apiFails)
+      + ",\"feet_frames\":" + IntToString(this.feetFrames) + ",\"api_fail\":" + IntToString(this.apiFails) + ",\"sig_adds\":" + IntToString(this.sigAdds)
       + ",\"ids\":[" + IntToString(this.idMax < 0 ? 0 : this.idMin) + "," + IntToString(Max(this.idMax, 0)) + "]";
     if this.slotsOk {
       let faMin: Float = 1000.0;
