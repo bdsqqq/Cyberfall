@@ -194,6 +194,7 @@ public class CfPose {
 
   public final func BeginRun(mode: Int32, sampling: Bool) -> Void {
     this.mode = mode;
+    this.k = mode == 2 ? CfSlowPoseK() : CfDefaultPoseK();
     this.sampling = sampling;
     this.gait.Reset();
     this.adds = 0;
@@ -341,7 +342,7 @@ public class CfPose {
     };
     if !this.asserted {
       this.asserted = true;
-      if this.mode == 1 || this.mode == 2 {
+      if this.mode == 1 {
         this.SendHover(player, 1);
       };
     };

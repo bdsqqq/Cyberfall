@@ -61,6 +61,26 @@ public func CfDefaultPoseK() -> ref<CfPoseK> {
   return k;
 }
 
+// Slow-glide constants (Fable's IK-only plan, docs/pose.md): longer stride so about 1.5 steps a second, lower foot,
+// shorter swing, planted legs near full extension so the knee has little room, no engage delay.
+public func CfSlowPoseK() -> ref<CfPoseK> {
+  let k: ref<CfPoseK> = CfDefaultPoseK();
+  k.strideBase = 1.50;
+  k.stridePerSpeed = 0.20;
+  k.strideMin = 1.80;
+  k.strideMax = 2.60;
+  k.stanceHalf = 0.36;
+  k.dutyMin = 0.14;
+  k.dutyMax = 0.30;
+  k.footHeight = 0.24;
+  k.footClear = 0.10;
+  k.swingLift = 0.10;
+  k.swingRise = 0.06;
+  k.legReach = 0.85;
+  k.engageDelay = 0.0;
+  return k;
+}
+
 public func CfFrac(x: Float) -> Float {
   return x - Cast<Float>(FloorF(x));
 }
