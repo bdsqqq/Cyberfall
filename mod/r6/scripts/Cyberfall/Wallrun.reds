@@ -52,7 +52,22 @@ protected func OnUpdate(timeDelta: Float, stateContext: ref<StateContext>, scrip
 @wrapMethod(LocomotionAirEvents)
 public func OnExit(stateContext: ref<StateContext>, scriptInterface: ref<StateGameScriptInterface>) -> Void {
   this.CyberfallRestoreGravity(stateContext, scriptInterface);
+  CyberfallSystem.Get(scriptInterface.GetGame()).Pose().Release(scriptInterface.executionOwner as PlayerPuppet);
   wrappedMethod(stateContext, scriptInterface);
+}
+
+// A forced state change (cutscene, vehicle, death) skips OnExit: without this a wallrun left the
+// controller running, the camera rolled and, now, the body's IK targets attached.
+@wrapMethod(LocomotionAirEvents)
+public func OnForcedExit(stateContext: ref<StateContext>, scriptInterface: ref<StateGameScriptInterface>) -> Void {
+  wrappedMethod(stateContext, scriptInterface);
+  let sys: ref<CyberfallSystem> = CyberfallSystem.Get(scriptInterface.GetGame());
+  sys.Pose().Release(scriptInterface.executionOwner as PlayerPuppet);
+  if sys.Wall().Running() {
+    sys.Wall().Reset();
+    this.CyberfallRestoreGravity(stateContext, scriptInterface);
+    CyberfallLevelCamera(scriptInterface);
+  };
 }
 
 // The game's charge jump stays off on walls and just after leaving one.
@@ -102,6 +117,7 @@ public func OnEnter(stateContext: ref<StateContext>, scriptInterface: ref<StateG
   } else {
     sys.Wall().AirDash();
   };
+  sys.Pose().Release(scriptInterface.executionOwner as PlayerPuppet);
   CyberfallLevelCamera(scriptInterface);
 }
 
@@ -153,11 +169,13 @@ private final func CyberfallWallUpdate(timeDelta: Float, stateContext: ref<State
       this.CyberfallRestoreGravity(stateContext, scriptInterface);
       CyberfallLevelCamera(scriptInterface);
     };
+    sys.Pose().Release(scriptInterface.executionOwner as PlayerPuppet);
     return;
   };
   if wasRunning && Equals(state, n"dodgeAir") {
     wall.Reset();
     this.CyberfallRestoreGravity(stateContext, scriptInterface);
+    sys.Pose().Release(scriptInterface.executionOwner as PlayerPuppet);
     return;
   };
 
@@ -167,7 +185,9 @@ private final func CyberfallWallUpdate(timeDelta: Float, stateContext: ref<State
   CyberfallLogSeen(stateContext, velocity);
   this.CyberfallReadWall(scriptInterface, position, velocity, wall.reading);
 
-  let facing: Vector4 = scriptInterface.executionOwner.GetWorldForward();
+  // The stick is read in the camera's frame (Titanfall: input is relative to the view); the body may lag the camera in the air.
+  let bodyForward: Vector4 = scriptInterface.executionOwner.GetWorldForward();
+  let facing: Vector4 = CyberfallCameraFlat(scriptInterface, bodyForward);
   wall.velocity = velocity;
   wall.input.forward = scriptInterface.GetActionValue(n"MoveY");
   wall.input.right = scriptInterface.GetActionValue(n"MoveX");
@@ -191,13 +211,46 @@ private final func CyberfallWallUpdate(timeDelta: Float, stateContext: ref<State
   };
 
   let wanted: Vector4 = wall.velocity;
+  let player: ref<PlayerPuppet> = scriptInterface.executionOwner as PlayerPuppet;
+  let pose: ref<CfPose> = sys.Pose();
+  let normal: Vector4 = wall.state.running ? wall.state.normal : wall.state.lastNormal;
+  let runDir: Vector4 = CfNormOr(CfFlat(wanted), CfRunTangent(velocity, normal));
+  let camVsBody: Float = CfAngleDeg(bodyForward, facing);
   if wall.Started() {
     sys.NoteFlightEvent(0);
-    CyberfallLog("run_start", "\"v_in\":" + CyberfallVec(velocity) + ",\"v_cmd\":" + CyberfallVec(wanted) + "," + CyberfallHost(stateContext, scriptInterface, timeDelta));
+    sys.LogPoseCaps(player, scriptInterface);
+    let mode: Int32 = sys.NextPoseMode();
+    pose.BeginRun(mode, sys.PoseSampling(mode));
+    if sys.PoseLabelOn() {
+      CyberfallScreenLabel(scriptInterface.GetGame(), "CYBERFALL POSE " + (mode == 0 ? "A" : (mode == 1 ? "B" : (mode == 2 ? "C" : "D"))));
+    };
+    let wish: Vector4 = wall.input.Wish();
+    CyberfallLog("run_start", "\"v_in\":" + CyberfallVec(velocity) + ",\"v_cmd\":" + CyberfallVec(wanted) + "," + CyberfallHost(stateContext, scriptInterface, timeDelta)
+      + ",\"cam_yaw\":" + CyberfallF(CyberfallYaw(facing)) + ",\"body_yaw\":" + CyberfallF(CyberfallYaw(bodyForward)) + ",\"run_yaw\":" + CyberfallF(CyberfallYaw(runDir))
+      + ",\"cam_vs_run\":" + CyberfallF(CfAngleDeg(facing, runDir)) + ",\"cam_vs_body\":" + CyberfallF(camVsBody)
+      + ",\"stick_vs_run\":" + CyberfallF(CfDot(wish, wish) > 0.0 ? CfAngleDeg(runDir, wish) : 999.0)
+      + ",\"n\":[" + CyberfallF(normal.X) + "," + CyberfallF(normal.Y) + "],\"side\":" + CyberfallF(CfWallSide(normal, bodyForward)) + ",\"ahead\":" + CyberfallF(CfWallAhead(normal, bodyForward))
+      + ",\"sector\":" + IntToString(CfWishAlong(wish, velocity, normal)) + ",\"facing_src\":\"" + (CyberfallCameraIsFlat(scriptInterface) ? "cam" : "body") + "\",\"pose_mode\":" + IntToString(mode)
+      + ",\"hands_free\":" + (CyberfallHandsFree(scriptInterface) ? "true" : "false")
+      + ",\"shoot_blocked\":" + (CyberfallWallBlocksShooting(scriptInterface.executionOwner) ? "true" : "false") + ",\"reload_blocked\":" + (CyberfallWallBlocksReload(scriptInterface.executionOwner) ? "true" : "false"));
     CyberfallLogCommand(stateContext, 1, wanted);
   };
+  if running {
+    let tangent: Vector4 = CfRunTangent(wanted, normal);
+    let side: Vector4 = CfV(-normal.Y, normal.X, 0.0);
+    pose.Track(timeDelta, CfWishAlong(wall.input.Wish(), velocity, normal), camVsBody, CfDot(wanted, side));
+    let gap: Float = pose.Gap(wall.reading.has, wall.reading.distance);
+    pose.RunFrame(player, scriptInterface, position, normal, tangent, bodyForward, gap, CfDot(wanted, tangent), timeDelta, CyberfallHandsFree(scriptInterface));
+  };
   if wall.Ended() != 0 {
-    CyberfallLog("run_end", "\"cause\":" + IntToString(wall.Ended()) + ",\"v_in\":" + CyberfallVec(velocity) + ",\"v_cmd\":" + CyberfallVec(wanted) + "," + CyberfallHost(stateContext, scriptInterface, timeDelta));
+    pose.Release(player);
+    if wall.Ended() == 1 {
+      pose.Kick(scriptInterface);
+    };
+    CyberfallLog("run_end", "\"cause\":" + IntToString(wall.Ended()) + ",\"v_in\":" + CyberfallVec(velocity) + ",\"v_cmd\":" + CyberfallVec(wanted) + "," + CyberfallHost(stateContext, scriptInterface, timeDelta)
+      + ",\"dur\":" + CyberfallF(pose.runTime) + ",\"cam_vs_body_max\":" + CyberfallF(pose.camBodyMax)
+      + ",\"sec\":[" + IntToString(pose.sec[0]) + "," + IntToString(pose.sec[1]) + "," + IntToString(pose.sec[2]) + "," + IntToString(pose.sec[3]) + "],\"turns\":" + IntToString(pose.turns)
+      + ",\"turn_s\":" + CyberfallF(pose.turnSeconds) + ",\"pose\":" + pose.Summary());
     if wall.Ended() == 1 {
       sys.NoteFlightEvent(1);
       CyberfallLogCommand(stateContext, 2, wanted);

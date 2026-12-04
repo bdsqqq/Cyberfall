@@ -1,0 +1,50 @@
+# body pose on the wall, and which way a run goes
+
+NOT RUN IN GAME. Design by Fable (read-only plan), code by the assistant. Everything below that says "estimate"
+or "needs a game run" is exactly that.
+
+## problem
+
+On a wallrun V's legs played the walk cycle while V floated beside the wall, and a run always continued the
+entry velocity, with the stick unable to turn it around.
+
+## body
+
+Engine IK targets (`IKTargetAddEvent`, same API vanilla uses for the arms in `ClimbEvents`) on the feet and, with
+free hands, the wall-side palm, over a vanilla "falling" animation signal (`inAirState`, `InAir`, `Fall`). Vanilla
+air states are kept; no state is added.
+
+Four modes, picked per run in blocks of 6 by the `Body pose (test)` setting (`Cycle`), named on screen:
+
+| | mode | what runs |
+|---|---|---|
+| A | off | nothing (the control) |
+| B | fall | the fall signal, once, 0.10 s into the run |
+| C | step | B, plus a fixed target per foot plant, hand re-placed per step |
+| D | glide | B, plus one target per limb that follows V, offset rewritten each frame |
+
+Gait is tied to distance: stride `clamp(0.90 + 0.12 v, 1.10, 2.10)` m, feet alternate, a planted foot holds its
+world point, targets are clamped to leg reach. Body numbers (hip, leg, shoulder, arm lengths) are estimates for
+the 1.8 m capsule. Feet run armed or not; the hand only with both hands free (`WeaponGate.reds` is unchanged).
+A kick releases every target and pushes `DoubleJump`.
+
+Cleanup: targets are released on every exit (run end, kick, early returns, `OnExit`, new `OnForcedExit`, any
+ground state, wallrunning switched off), plus a backstop `Tick` on every locomotion frame and a delayed flush for
+targets younger than two frames (their handle may not exist yet). A leak logs `pose_leak`.
+
+## direction
+
+Kept: a run continues the entry velocity along the wall (Titanfall 2 does the same). Fixed: the stick against the
+run brakes at `friction * brakeScale`, then below `stallSpeed` accelerates the other way (zweek, about 13:45);
+a turning run does not stall out, and the run-speed hold gives nothing back while turning. The stick is read in
+the camera's frame, not the body's. About 0.23 s to reverse from 6 m/s. Rust reference: tag `rust-oracle-turn`.
+Neutral and into-wall friction are deliberately unchanged until the new `sec` counts say otherwise.
+
+## what the first session must settle
+
+1. Do `ikLeftLeg` / `ikRightLeg` exist, and does the player's graph honour script IK in air states?
+2. Does `Fall` replace the walk cycle while the state stays `jump` / `doubleJump`, for the whole run?
+3. How often is an entry backward or sideways to the camera, does the body lag the camera, does the turn feel right?
+
+Log lines: `pose_caps`, extended `run_start` / `run_end`, `pose_kick`, `pose_api`, `pose_leak`, `pose_sample`,
+`flight_end.ik`.

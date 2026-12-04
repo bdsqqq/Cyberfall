@@ -34,7 +34,7 @@ public func CyberfallLogSession(stateContext: ref<StateContext>, tweaks: String)
     return;
   };
   stateContext.SetPermanentBoolParameter(n"cyberfallSessionLogged", true, true);
-  CyberfallLog("session", "\"build\":\"no-dll\",\"tweaks\":\"" + tweaks + "\"");
+  CyberfallLog("session", "\"build\":\"no-dll\",\"pose\":1,\"tweaks\":\"" + tweaks + "\"");
   CyberfallLog("selftest", CyberfallSelfTest());
 }
 

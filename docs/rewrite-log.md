@@ -15,6 +15,7 @@ Plan: Fable's first-principles design (redscript + TweakXL, no DLL). Steps in or
 | 9 contact sensor, shadow | a123fbc | compile (0 errors, 0 warnings), canary | NOT RUN IN GAME: whether `GetCollisionReport` is filled in the air and carries normals. `sensor_sum.report_nonempty` answers it; flip criterion in docs/sensor.md |
 | 10 state probe | 4381235 | compile (0 errors, 0 warnings), canary | NOT RUN IN GAME: whether the engine honours a TweakXL-defined state; condition strings inferred from the dump. Protocol in docs/probe.md; yaml is dev-only (dev/), never shipped |
 | 11 air-control records | skipped | none | needs the four sprint jumps from the player; the 3 Dec log shows plain hops keep their takeoff speed (38 of 45 fast hops land within 0.5 m/s), so no need seen |
+| 12 body pose and the turn law | f4dfff3 (turn), this commit (pose) | compile (0 errors, 0 warnings), canary; self-test gains pose maths and turn checks; Rust reference and goldens regenerated for the turn (`rust-oracle-turn`) | NOT RUN IN GAME: leg chain names, whether air states honour IK, the effect of the fall signal, the stick-driven turn's feel. Plan: docs/pose.md |
 
 ## game run 3 Dec (445f6d0 scripts, impulse-fixed DLL)
 

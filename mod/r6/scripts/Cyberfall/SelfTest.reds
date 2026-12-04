@@ -162,5 +162,67 @@ public func CyberfallSelfTest() -> String {
     ci += 1;
   };
 
+  // ---- pose maths (docs/pose.md) and the turn law
+  let pk: ref<CfPoseK> = CfDefaultPoseK();
+  t.Check("stride0", CfStride(0.0, pk), 1.10, 0.001);
+  t.Check("stride3", CfStride(3.0, pk), 1.26, 0.001);
+  t.Check("stride6", CfStride(6.0, pk), 1.62, 0.001);
+  t.Check("stride9.4", CfStride(9.4, pk), 2.028, 0.001);
+  t.Check("stride20", CfStride(20.0, pk), 2.10, 0.001);
+  t.Check("duty1.10", CfDuty(1.10, pk), 0.2909, 0.001);
+  t.Check("duty1.26", CfDuty(1.26, pk), 0.2540, 0.001);
+  t.Check("duty2.028", CfDuty(2.028, pk), 0.16, 0.001);
+  t.Check("advance", CfGaitAdvance(0.9, 0.5, 1.62), 0.0543, 0.001);
+  t.CheckV("footPlantStart", CfFootBody(0.0, 1.62, 0.2, pk), 0.324, 0.0, 0.30, 0.001);
+  t.CheckV("footSwingMid", CfFootBody(0.6, 1.62, 0.2, pk), 0.0, 0.14, 0.42, 0.001);
+  let footBefore: Vector4 = CfFootBody(0.1999, 1.62, 0.2, pk);
+  let footAfter: Vector4 = CfFootBody(0.2001, 1.62, 0.2, pk);
+  t.Check("footContinuous", footBefore.X, footAfter.X, 0.002);
+  t.Check("sideRight", CfWallSide(CfV(-1.0, 0.0, 0.0), CfV(0.0, 1.0, 0.0)), 1.0, 0.001);
+  t.Check("aheadFacing", CfWallAhead(CfV(0.0, -1.0, 0.0), CfV(0.0, 1.0, 0.0)), 1.0, 0.001);
+  t.CheckV("wallPoint", CfWallPoint(CfV(0.0, 0.0, 0.0), CfV(-1.0, 0.0, 0.0), CfV(0.0, 1.0, 0.0), 0.05, CfV(0.3, 0.0, 0.3), 0.07, pk), 0.38, 0.30, 0.30, 0.001);
+  t.CheckV("clampReach", CfClampReach(CfV(0.0, 0.0, 1.0), CfV(0.0, 0.0, -1.0), 0.86), 0.0, 0.0, 0.14, 0.001);
+  t.Check("angle90", CfAngleDeg(CfV(1.0, 0.0, 0.0), CfV(0.0, 1.0, 0.0)), 90.0, 0.01);
+  t.Check("angle-90", CfAngleDeg(CfV(0.0, 1.0, 0.0), CfV(1.0, 0.0, 0.0)), -90.0, 0.01);
+  t.Check("yaw", CyberfallYaw(CfV(0.0, 1.0, 0.0)), 90.0, 0.01);
+  // A planted foot holds its world point; targets stay within leg reach; feet never plant on the same frame.
+  let gait: ref<CfGait> = new CfGait();
+  gait.Reset();
+  let wallN: Vector4 = CfV(0.0, 1.0, 0.0);
+  let wallT: Vector4 = CfV(1.0, 0.0, 0.0);
+  let body: Vector4 = CfV(1.0, 0.0, 0.0);
+  let pos: Vector4 = CfV(0.0, 0.0, 0.0);
+  let frame: Int32 = 0;
+  let plants: Int32 = 0;
+  let both: Int32 = 0;
+  let far: Int32 = 0;
+  let stride: Float = CfStride(9.4, pk);
+  let duty: Float = CfDuty(stride, pk);
+  while frame < 200 {
+    pos = CfV(pos.X + 9.4 / 60.0, 0.0, 0.0);
+    gait.phase = CfGaitAdvance(gait.phase, 9.4 / 60.0, stride);
+    let lt: Vector4 = CfFootTarget(gait.left, gait.phase, stride, duty, pos, wallN, wallT, body, 0.05, true, pk);
+    let rt: Vector4 = CfFootTarget(gait.right, gait.phase, stride, duty, pos, wallN, wallT, body, 0.05, false, pk);
+    if gait.left.justPlanted || gait.right.justPlanted {
+      plants += 1;
+    };
+    if gait.left.justPlanted && gait.right.justPlanted {
+      both += 1;
+    };
+    if Vector4.Distance(lt, CfJoint(pos, body, true, pk.hipHalf, pk.hipHeight)) > pk.legReach + 0.001 || Vector4.Distance(rt, CfJoint(pos, body, false, pk.hipHalf, pk.hipHeight)) > pk.legReach + 0.001 {
+      far += 1;
+    };
+    frame += 1;
+  };
+  t.Check("gaitPlants", Cast<Float>(plants), 36.0, 14.0);
+  t.Check("gaitNeverBoth", Cast<Float>(both), 0.0, 0.1);
+  t.Check("gaitReach", Cast<Float>(far), 0.0, 0.1);
+  // The turn law (Rust reference: o_turn_around golden covers the full run).
+  let tk: ref<CyberfallK> = CyberfallDefaultK();
+  let brake: Vector4 = CfRunVelocity(CfV(6.0, 0.0, 0.0), CfV(0.0, 1.0, 0.0), 0.0, 1.0 / 60.0, CfV(-1.0, 0.0, 0.0), tk);
+  let accel: Vector4 = CfRunVelocity(CfV(1.0, 0.0, 0.0), CfV(0.0, 1.0, 0.0), 0.0, 1.0 / 60.0, CfV(-1.0, 0.0, 0.0), tk);
+  t.Check("turnBrake", brake.X, 5.2510, 0.002);
+  t.Check("turnAccel", accel.X, -0.3945, 0.002);
+
   return "\"pass\":" + IntToString(t.pass) + ",\"fail\":" + IntToString(t.fail) + ",\"first_fail\":\"" + t.first + "\"";
 }

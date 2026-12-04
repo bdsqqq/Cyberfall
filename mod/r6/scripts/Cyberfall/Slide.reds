@@ -84,6 +84,11 @@ public func OnUpdate(timeDelta: Float, stateContext: ref<StateContext>, scriptIn
   // Runs first in every locomotion frame, so a frame that writes an impulse still wins.
   CyberfallFlushImpulse(stateContext);
   wrappedMethod(timeDelta, stateContext, scriptInterface);
+  let poseSys: ref<CyberfallSystem> = CyberfallSystem.Get(scriptInterface.GetGame());
+  let leaked: Int32 = poseSys.Pose().Tick(scriptInterface.executionOwner as PlayerPuppet, poseSys.Wall().Running());
+  if leaked > 0 {
+    CyberfallLog("pose_leak", "\"live\":" + IntToString(leaked) + ",\"state\":\"" + NameToString(stateContext.GetStateMachineCurrentState(n"Locomotion")) + "\"");
+  };
   if Equals(stateContext.GetStateMachineCurrentState(n"Locomotion"), n"sprint") {
     CyberfallSlideOf(scriptInterface.GetGame()).sprintSpeed = MaxF(scriptInterface.GetStatsSystem().GetStatValue(Cast<StatsObjectID>(scriptInterface.ownerEntityID), gamedataStatType.MaxSpeed), 0.0);
   };

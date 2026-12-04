@@ -9,6 +9,11 @@ public class CyberfallSystem extends ScriptableSystem {
   public let airborne: Bool;
   public let sensor: ref<CfSensorStats>;
   private let tweaks: ref<CyberfallTweaksStatus>;
+  private let pose: ref<CfPose>;
+  public let poseSetting: CyberfallPoseSetting = CyberfallPoseSetting.Cycle;
+  private let runIndex: Int32;
+  private let modeRuns: array<Int32>;
+  private let capsLogged: Bool;
   private let wall: ref<CfWall>;
   private let slide: ref<CfSlide>;
   // One flight: from leaving the ground to the next landing.
@@ -31,6 +36,12 @@ public class CyberfallSystem extends ScriptableSystem {
   private final func Ensure() -> Void {
     if !IsDefined(this.wall) {
       this.tweaks = new CyberfallTweaksStatus();
+      this.pose = new CfPose();
+      this.pose.Init();
+      ArrayPush(this.modeRuns, 0);
+      ArrayPush(this.modeRuns, 0);
+      ArrayPush(this.modeRuns, 0);
+      ArrayPush(this.modeRuns, 0);
       this.sensor = new CfSensorStats();
       this.wall = new CfWall();
       this.wall.Init(CyberfallDefaultK());
@@ -49,9 +60,61 @@ public class CyberfallSystem extends ScriptableSystem {
     return this.slide;
   }
 
-  // The player's settings. Percentages are fractions here: 1.0 is Titanfall.
-  public final func SetSettings(wallEnabled: Bool, needsPerk: Bool, speed: Float, tilt: Float, slideEnabled: Bool) -> Void {
+  public final func Pose() -> ref<CfPose> {
     this.Ensure();
+    return this.pose;
+  }
+
+  // The pose mode for the next run. Cycle (the test build's default) walks blocks of 6 runs: A, B, C, D, A...
+  public final func NextPoseMode() -> Int32 {
+    let mode: Int32 = 0;
+    if Equals(this.poseSetting, CyberfallPoseSetting.Cycle) {
+      let block: Int32 = this.runIndex / 6;
+      mode = block - (block / 4) * 4;
+    } else {
+      if Equals(this.poseSetting, CyberfallPoseSetting.Fall) {
+        mode = 1;
+      };
+      if Equals(this.poseSetting, CyberfallPoseSetting.Step) {
+        mode = 2;
+      };
+      if Equals(this.poseSetting, CyberfallPoseSetting.Glide) {
+        mode = 3;
+      };
+    };
+    this.runIndex += 1;
+    return mode;
+  }
+
+  // pose_sample lines only for the first 3 runs of each mode, so the log stays small.
+  public final func PoseSampling(mode: Int32) -> Bool {
+    this.modeRuns[mode] = this.modeRuns[mode] + 1;
+    return this.modeRuns[mode] <= 3;
+  }
+
+  public final func PoseLabelOn() -> Bool {
+    return Equals(this.poseSetting, CyberfallPoseSetting.Cycle);
+  }
+
+  // Once per session: which body slots the player has, so the foot measurements can be trusted.
+  public final func LogPoseCaps(player: ref<PlayerPuppet>, scriptInterface: ref<StateGameScriptInterface>) -> Void {
+    if this.capsLogged {
+      return;
+    };
+    this.capsLogged = true;
+    let pos: Vector4;
+    CyberfallLog("pose_caps", "\"slots\":{\"LeftFoot\":" + (CyberfallSlotPos(player, n"LeftFoot", pos) ? "true" : "false")
+      + ",\"RightFoot\":" + (CyberfallSlotPos(player, n"RightFoot", pos) ? "true" : "false")
+      + ",\"LeftHand\":" + (CyberfallSlotPos(player, n"LeftHand", pos) ? "true" : "false")
+      + ",\"RightHand\":" + (CyberfallSlotPos(player, n"RightHand", pos) ? "true" : "false")
+      + ",\"Hips\":" + (CyberfallSlotPos(player, n"Hips", pos) ? "true" : "false")
+      + ",\"Head\":" + (CyberfallSlotPos(player, n"Head", pos) ? "true" : "false") + "},\"cam_ok\":" + (CyberfallCameraIsFlat(scriptInterface) ? "true" : "false"));
+  }
+
+  // The player's settings. Percentages are fractions here: 1.0 is Titanfall.
+  public final func SetSettings(wallEnabled: Bool, needsPerk: Bool, speed: Float, tilt: Float, slideEnabled: Bool, pose: CyberfallPoseSetting) -> Void {
+    this.Ensure();
+    this.poseSetting = pose;
     this.wallEnabled = wallEnabled;
     this.needsPerk = needsPerk;
     // Read again on every change: the tweak flats may not have been loaded the first time.
@@ -64,11 +127,12 @@ public class CyberfallSystem extends ScriptableSystem {
     };
     if !wallEnabled {
       this.wall.Reset();
+      this.pose.Release(GetPlayer(this.GetGameInstance()));
     };
     CyberfallLog("settings", "\"wall\":" + (wallEnabled ? "true" : "false") + ",\"needs_perk\":" + (needsPerk ? "true" : "false")
       + ",\"speed\":" + CyberfallF(speed) + ",\"tilt\":" + CyberfallF(tilt) + ",\"slide\":" + (slideEnabled ? "true" : "false")
       + ",\"wall_speed_ms\":" + CyberfallF(k.speed) + ",\"kick_out_ms\":" + CyberfallF(k.kickOut) + ",\"kick_up_ms\":" + CyberfallF(k.kickUp)
-      + ",\"tweaks\":\"" + this.tweaks.Line() + "\",\"tweaks_vs_builtin\":" + CyberfallF(CyberfallKDiff(k, CyberfallScaleK(CyberfallDefaultK(), speed, tilt))));
+      + ",\"pose\":" + IntToString(EnumInt(pose)) + ",\"tweaks\":\"" + this.tweaks.Line() + "\",\"tweaks_vs_builtin\":" + CyberfallF(CyberfallKDiff(k, CyberfallScaleK(CyberfallDefaultK(), speed, tilt))));
   }
 
   public final func TweaksLine() -> String {
@@ -133,7 +197,8 @@ public class CyberfallSystem extends ScriptableSystem {
     if this.fT >= 0.3 || this.fRuns + this.fKicks + this.fDj + this.fDash > 0 {
       CyberfallLog("flight_end", "\"air_time\":" + CyberfallF(this.fT) + ",\"h_takeoff\":" + CyberfallF(this.fH0) + ",\"h_peak\":" + CyberfallF(this.fPeak)
         + ",\"h_landing\":" + CyberfallF(CfFlatLen(v)) + ",\"dist_h\":" + CyberfallF(this.fDist) + ",\"runs\":" + IntToString(this.fRuns)
-        + ",\"kicks\":" + IntToString(this.fKicks) + ",\"double_jumps\":" + IntToString(this.fDj) + ",\"air_dashes\":" + IntToString(this.fDash));
+        + ",\"kicks\":" + IntToString(this.fKicks) + ",\"double_jumps\":" + IntToString(this.fDj) + ",\"air_dashes\":" + IntToString(this.fDash)
+        + ",\"ik\":[" + IntToString(this.pose.sAdds) + "," + IntToString(this.pose.sRemoves) + "," + IntToString(ArraySize(this.pose.pending)) + "," + IntToString(this.pose.Live()) + "]");
     };
   }
 }

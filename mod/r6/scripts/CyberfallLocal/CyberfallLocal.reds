@@ -43,6 +43,18 @@ public class CyberfallLocalSettings extends ScriptableSystem {
   public let cameraTilt: Float = 100.0;
 
   @runtimeProperty("ModSettings.mod", "Cyberfall")
+  @runtimeProperty("ModSettings.category", "Wallrunning")
+  @runtimeProperty("ModSettings.category.order", "1")
+  @runtimeProperty("ModSettings.displayName", "Body pose (test)")
+  @runtimeProperty("ModSettings.description", "What V's legs and hand do on a wall. Cycle swaps pose every 6 runs and names it on screen, for testing.")
+  @runtimeProperty("ModSettings.displayValues.Cycle", "Cycle (test)")
+  @runtimeProperty("ModSettings.displayValues.Off", "A: off")
+  @runtimeProperty("ModSettings.displayValues.Fall", "B: legs falling")
+  @runtimeProperty("ModSettings.displayValues.Step", "C: wall steps")
+  @runtimeProperty("ModSettings.displayValues.Glide", "D: wall glide")
+  public let poseMode: CyberfallPoseSetting = CyberfallPoseSetting.Cycle;
+
+  @runtimeProperty("ModSettings.mod", "Cyberfall")
   @runtimeProperty("ModSettings.category", "Sliding")
   @runtimeProperty("ModSettings.category.order", "2")
   @runtimeProperty("ModSettings.displayName", "Momentum slide")
@@ -60,7 +72,7 @@ public class CyberfallLocalSettings extends ScriptableSystem {
   public func Apply() -> Void {
     let sys: ref<CyberfallSystem> = CyberfallSystem.Get(this.GetGameInstance());
     if IsDefined(sys) {
-      sys.SetSettings(this.wallEnabled, this.needsPerk, this.speedScale / 100.0, this.cameraTilt / 100.0, this.slideEnabled);
+      sys.SetSettings(this.wallEnabled, this.needsPerk, this.speedScale / 100.0, this.cameraTilt / 100.0, this.slideEnabled, this.poseMode);
     };
   }
 

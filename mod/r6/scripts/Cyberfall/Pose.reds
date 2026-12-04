@@ -1,0 +1,564 @@
+// REFERENCE SKETCH (compiles against the 2 Dec script stack; NOT RUN IN GAME).
+// Cyberfall body pose, host side: IK targets for the feet and the wall-side hand during a wallrun.
+// CfPose is owned by CyberfallSystem. Rule: targets exist only while CfWall is running; every other
+// frame of any locomotion state calls Tick, which removes whatever is left.
+
+// Which pose the player asked for in Mod Settings. Cycle is the test mode: blocks of 6 runs, A B C D.
+public enum CyberfallPoseSetting {
+  Cycle = 0,
+  Off = 1,
+  Fall = 2,
+  Step = 3,
+  Glide = 4,
+}
+
+public class CfIkTarget {
+  public let evt: ref<IKTargetAddEvent>;
+  public let provider: ref<IPositionProvider>;
+  public let chain: CName;
+  public let bornFrame: Int32;
+}
+
+public func CyberfallSlotPos(player: ref<PlayerPuppet>, slot: CName, out pos: Vector4) -> Bool {
+  let wt: WorldTransform;
+  let comp: ref<SlotComponent> = player.GetSlotComponent();
+  if !IsDefined(comp) || !comp.GetSlotTransform(slot, wt) {
+    return false;
+  };
+  pos = WorldPosition.ToVector4(WorldTransform.GetWorldPosition(wt));
+  return true;
+}
+
+// Test builds only: names the pose a run used, so the player can say which one looked right.
+public func CyberfallScreenLabel(game: GameInstance, text: String) -> Void {
+  let msg: SimpleScreenMessage;
+  msg.isShown = true;
+  msg.isInstant = true;
+  msg.duration = 1.5;
+  msg.message = text;
+  msg.type = SimpleMessageType.Neutral;
+  GameInstance.GetBlackboardSystem(game).Get(GetAllBlackboardDefs().UI_Notifications).SetVariant(GetAllBlackboardDefs().UI_Notifications.OnscreenMessage, ToVariant(msg), true);
+}
+
+// Horizontal unit vector the camera looks along, or `fallback` when it looks straight up or down.
+public func CyberfallCameraFlat(scriptInterface: ref<StateGameScriptInterface>, fallback: Vector4) -> Vector4 {
+  let fwd: Vector4 = Transform.GetForward(scriptInterface.GetCameraWorldTransform());
+  if CfFlatLen(fwd) < 0.2 {
+    return fallback;
+  };
+  return CfNormOr(CfFlat(fwd), fallback);
+}
+
+// Signed angle from a to b about +Z, degrees, -180..180.
+public func CfAngleDeg(a: Vector4, b: Vector4) -> Float {
+  return Rad2Deg(AtanF(a.X * b.Y - a.Y * b.X, a.X * b.X + a.Y * b.Y));
+}
+
+public func CyberfallHandsFree(scriptInterface: ref<StateGameScriptInterface>) -> Bool {
+  let psm: ref<PlayerStateMachineDef> = GetAllBlackboardDefs().PlayerStateMachine;
+  let bb: ref<IBlackboard> = scriptInterface.localBlackboard;
+  return !DefaultTransition.HasRightWeaponEquipped(scriptInterface) && !DefaultTransition.HasLeftWeaponEquipped(scriptInterface)
+      && bb.GetInt(psm.LeftHandCyberware) == 0 && bb.GetInt(psm.CombatGadget) == 0 && bb.GetInt(psm.Consumable) == 0
+      && !bb.GetBool(psm.Carrying);
+}
+
+// Median of a list, and of its last third (a run's tail). -1 when empty.
+public func CfSortedCopy(a: array<Float>) -> array<Float> {
+  let out: array<Float>;
+  let i: Int32 = 0;
+  while i < ArraySize(a) {
+    ArrayPush(out, a[i]);
+    let j: Int32 = ArraySize(out) - 1;
+    while j > 0 && out[j - 1] > out[j] {
+      let tmp: Float = out[j];
+      out[j] = out[j - 1];
+      out[j - 1] = tmp;
+      j -= 1;
+    };
+    i += 1;
+  };
+  return out;
+}
+
+public func CfMedianFrom(a: array<Float>, from: Int32) -> Float {
+  let part: array<Float>;
+  let i: Int32 = from;
+  while i < ArraySize(a) {
+    ArrayPush(part, a[i]);
+    i += 1;
+  };
+  if ArraySize(part) == 0 {
+    return -1.0;
+  };
+  let sorted: array<Float> = CfSortedCopy(part);
+  return sorted[ArraySize(sorted) / 2];
+}
+
+public func CfMaxOf(a: array<Float>) -> Float {
+  let m: Float = -1.0;
+  let i: Int32 = 0;
+  while i < ArraySize(a) {
+    m = MaxF(m, a[i]);
+    i += 1;
+  };
+  return m;
+}
+
+public func CyberfallYaw(v: Vector4) -> Float {
+  return Rad2Deg(AtanF(v.Y, v.X));
+}
+
+// True when the camera looks along the ground, so its heading is a usable stick frame.
+public func CyberfallCameraIsFlat(scriptInterface: ref<StateGameScriptInterface>) -> Bool {
+  return CfFlatLen(Transform.GetForward(scriptInterface.GetCameraWorldTransform())) >= 0.2;
+}
+
+// Removes targets that were too young to remove when their run ended (see CfPose.Drop).
+public class CfPoseFlush extends DelayCallback {
+  public let game: GameInstance;
+
+  public func Call() -> Void {
+    let sys: ref<CyberfallSystem> = CyberfallSystem.Get(this.game);
+    if IsDefined(sys) {
+      sys.Pose().Flush(GetPlayer(this.game));
+    };
+  }
+}
+
+public class CfPose {
+  public let k: ref<CfPoseK>;
+  public let gait: ref<CfGait>;
+  // 0 off, 1 fall pose only, 2 step (a new fixed target per step), 3 glide (targets that follow V).
+  public let mode: Int32;
+  public let frame: Int32;
+  public let lastRunFrame: Int32;
+  public let leftFoot: ref<CfIkTarget>;
+  public let rightFoot: ref<CfIkTarget>;
+  public let hand: ref<CfIkTarget>;
+  public let handRight: Bool;
+  public let pending: array<ref<CfIkTarget>>;
+  public let lastGap: Float;
+  // This run.
+  public let adds: Int32;
+  public let removes: Int32;
+  public let deferred: Int32;
+  public let apiFails: Int32;
+  public let asserted: Bool;
+  public let sampling: Bool;
+  public let runTime: Float;
+  public let dist: Float;
+  public let handFrames: Int32;
+  public let feetFrames: Int32;
+  public let handSide: Int32;
+  public let idMin: Int32;
+  public let idMax: Int32;
+  public let errs: array<Float>;
+  public let handErrs: array<Float>;
+  public let swapTimes: array<Float>;
+  public let swapSign: Int32;
+  public let fa: array<Float>;
+  public let sec: array<Int32>;
+  public let turns: Int32;
+  public let turnStart: Float;
+  public let turnSeconds: Float;
+  public let runSign: Int32;
+  public let camBodyMax: Float;
+  public let slotsOk: Bool;
+  // The whole session.
+  public let sAdds: Int32;
+  public let sRemoves: Int32;
+
+  public final func Init() -> Void {
+    this.k = CfDefaultPoseK();
+    this.gait = new CfGait();
+    this.gait.Reset();
+    this.BeginRun(0, false);
+  }
+
+  public final func Live() -> Int32 {
+    let n: Int32 = 0;
+    if IsDefined(this.leftFoot) {
+      n += 1;
+    };
+    if IsDefined(this.rightFoot) {
+      n += 1;
+    };
+    if IsDefined(this.hand) {
+      n += 1;
+    };
+    return n;
+  }
+
+  public final func BeginRun(mode: Int32, sampling: Bool) -> Void {
+    this.mode = mode;
+    this.sampling = sampling;
+    this.gait.Reset();
+    this.adds = 0;
+    this.removes = 0;
+    this.deferred = 0;
+    this.apiFails = 0;
+    this.asserted = false;
+    this.runTime = 0.0;
+    this.dist = 0.0;
+    this.handFrames = 0;
+    this.feetFrames = 0;
+    this.handSide = 0;
+    this.idMin = 1000000;
+    this.idMax = -1;
+    ArrayClear(this.errs);
+    ArrayClear(this.handErrs);
+    ArrayClear(this.swapTimes);
+    ArrayClear(this.fa);
+    ArrayClear(this.sec);
+    ArrayPush(this.sec, 0);
+    ArrayPush(this.sec, 0);
+    ArrayPush(this.sec, 0);
+    ArrayPush(this.sec, 0);
+    this.swapSign = 0;
+    this.turns = 0;
+    this.turnStart = -1.0;
+    this.turnSeconds = -1.0;
+    this.runSign = 0;
+    this.camBodyMax = 0.0;
+    this.slotsOk = false;
+  }
+
+  private final func Fail(call: String) -> Void {
+    this.apiFails += 1;
+    if this.apiFails == 1 {
+      CyberfallLog("pose_api", "\"call\":\"" + call + "\",\"mode\":" + IntToString(this.mode));
+    };
+  }
+
+  private final func Add(player: ref<PlayerPuppet>, chain: CName, world: Vector4, tIn: Float, tOut: Float) -> ref<CfIkTarget> {
+    let target: ref<CfIkTarget> = new CfIkTarget();
+    let evt: ref<IKTargetAddEvent> = new IKTargetAddEvent();
+    evt.bodyPart = chain;
+    if this.mode == 3 {
+      // Follows V; the offset is rewritten every run frame. If the offset were ignored the target
+      // would sit at V's own origin, never left behind in the world.
+      target.provider = IPositionProvider.CreateEntityPositionProvider(player);
+      target.provider.SetWorldOffset(world - player.GetWorldPosition());
+      evt.targetPositionProvider = target.provider;
+    } else {
+      evt.SetStaticTarget(world);
+    };
+    evt.request.weightPosition = 1.0;
+    evt.request.weightOrientation = 0.0;
+    evt.request.transitionIn = tIn;
+    evt.request.transitionOut = tOut;
+    evt.request.priority = -100;
+    player.QueueEvent(evt);
+    target.evt = evt;
+    target.chain = chain;
+    target.bornFrame = this.frame;
+    this.adds += 1;
+    this.sAdds += 1;
+    return target;
+  }
+
+  private final func Remove(player: ref<PlayerPuppet>, target: ref<CfIkTarget>) -> Void {
+    let id: Int32 = target.evt.outIKTargetRef.id;
+    this.idMin = Min(this.idMin, id);
+    this.idMax = Max(this.idMax, id);
+    IKTargetRemoveEvent.QueueRemoveIkTargetRemoveEvent(player, target.evt);
+    this.removes += 1;
+    this.sRemoves += 1;
+  }
+
+  // The engine writes the handle into the add event when it handles it, so a target younger than
+  // two frames is parked and removed later by Tick or Flush.
+  private final func Drop(player: ref<PlayerPuppet>, target: ref<CfIkTarget>) -> Void {
+    if !IsDefined(target) {
+      return;
+    };
+    if this.frame - target.bornFrame < 2 {
+      ArrayPush(this.pending, target);
+      this.deferred += 1;
+      return;
+    };
+    this.Remove(player, target);
+  }
+
+  private final func Move(player: ref<PlayerPuppet>, target: ref<CfIkTarget>, world: Vector4) -> Void {
+    if IsDefined(target) && IsDefined(target.provider) {
+      target.provider.SetWorldOffset(world - player.GetWorldPosition());
+    };
+  }
+
+  // The pose signals the game's own graph reads for "in the air": the feature and events vanilla sends
+  // when it enters an air state, plus `Fall`, which vanilla only sends from the fall state.
+  private final func SendFallSignal(scriptInterface: ref<StateGameScriptInterface>) -> Void {
+    let feature: ref<AnimFeature_PlayerLocomotionStateMachine> = new AnimFeature_PlayerLocomotionStateMachine();
+    feature.inAirState = true;
+    if !scriptInterface.SetAnimationParameterFeature(n"LocomotionStateMachine", feature) {
+      this.Fail("SetAnimationParameterFeature");
+    };
+    if !scriptInterface.PushAnimationEvent(n"InAir") {
+      this.Fail("PushAnimationEvent:InAir");
+    };
+    if !scriptInterface.PushAnimationEvent(n"Fall") {
+      this.Fail("PushAnimationEvent:Fall");
+    };
+  }
+
+  // Per-frame run bookkeeping for the log: sector counts, turn timing, camera against body.
+  public final func Track(dt: Float, sector: Int32, camVsBody: Float, runDot: Float) -> Void {
+    this.runTime += dt;
+    this.sec[sector] = this.sec[sector] + 1;
+    this.camBodyMax = MaxF(this.camBodyMax, AbsF(camVsBody));
+    if sector == 2 && this.turnStart < 0.0 {
+      this.turnStart = this.runTime;
+    };
+    if AbsF(runDot) > 1.0 {
+      let sign: Int32 = runDot > 0.0 ? 1 : -1;
+      if this.runSign != 0 && sign != this.runSign {
+        this.turns += 1;
+        if this.turnStart >= 0.0 && this.turnSeconds < 0.0 {
+          this.turnSeconds = this.runTime - this.turnStart;
+        };
+      };
+      this.runSign = sign;
+    };
+  }
+
+  public final func Gap(has: Bool, distance: Float) -> Float {
+    if has {
+      this.lastGap = ClampF(distance, 0.0, 0.30);
+    };
+    return this.lastGap;
+  }
+
+  // Every frame of a wallrun, after the controller stepped. `along` is the speed along the wall.
+  public final func RunFrame(player: ref<PlayerPuppet>, scriptInterface: ref<StateGameScriptInterface>, p: Vector4, n: Vector4, t: Vector4, f: Vector4, gap: Float, along: Float, dt: Float, handsFree: Bool) -> Void {
+    this.lastRunFrame = this.frame;
+    this.dist += AbsF(along) * dt;
+    if this.mode == 0 || this.runTime < this.k.engageDelay {
+      return;
+    };
+    if !this.asserted {
+      this.asserted = true;
+      this.SendFallSignal(scriptInterface);
+    };
+    if this.mode < 2 {
+      return;
+    };
+    let stride: Float = CfStride(along, this.k);
+    let duty: Float = CfDuty(stride, this.k);
+    this.gait.phase = CfGaitAdvance(this.gait.phase, along * dt, stride);
+    let lt: Vector4 = CfFootTarget(this.gait.left, this.gait.phase, stride, duty, p, n, t, f, gap, true, this.k);
+    let rt: Vector4 = CfFootTarget(this.gait.right, this.gait.phase, stride, duty, p, n, t, f, gap, false, this.k);
+    if this.gait.left.justPlanted || this.gait.right.justPlanted {
+      this.gait.steps += 1;
+    };
+    if CfWallAhead(n, f) < this.k.behindDot {
+      // V's back is to the wall: no feet on it.
+      this.Drop(player, this.leftFoot);
+      this.leftFoot = null;
+      this.Drop(player, this.rightFoot);
+      this.rightFoot = null;
+    } else {
+      this.feetFrames += 1;
+      if this.mode == 3 {
+        if !IsDefined(this.leftFoot) {
+          this.leftFoot = this.Add(player, n"ikLeftLeg", lt, 0.10, 0.15);
+          this.rightFoot = this.Add(player, n"ikRightLeg", rt, 0.10, 0.15);
+        };
+        this.Move(player, this.leftFoot, lt);
+        this.Move(player, this.rightFoot, rt);
+      } else {
+        this.leftFoot = this.StepFoot(player, this.gait.left, this.leftFoot, n"ikLeftLeg", lt);
+        this.rightFoot = this.StepFoot(player, this.gait.right, this.rightFoot, n"ikRightLeg", rt);
+      };
+    };
+    this.HandFrame(player, p, n, t, f, gap, handsFree);
+    this.Measure(player, p, n, t, lt, rt);
+  }
+
+  private final func StepFoot(player: ref<PlayerPuppet>, foot: ref<CfFoot>, target: ref<CfIkTarget>, chain: CName, world: Vector4) -> ref<CfIkTarget> {
+    if foot.justPlanted {
+      this.Drop(player, target);
+      return this.Add(player, chain, world, 0.06, 0.10);
+    };
+    if foot.justLifted {
+      this.Drop(player, target);
+      return null;
+    };
+    return target;
+  }
+
+  private final func HandFrame(player: ref<PlayerPuppet>, p: Vector4, n: Vector4, t: Vector4, f: Vector4, gap: Float, handsFree: Bool) -> Void {
+    let side: Float = CfWallSide(n, f);
+    let right: Bool = side > 0.0;
+    let point: Vector4 = CfHandPoint(p, n, t, f, gap, this.k);
+    let shoulder: Vector4 = CfJoint(p, f, !right, this.k.shoulderHalf, this.k.shoulderHeight);
+    let reach: Float = Vector4.Distance(shoulder, point);
+    let keep: Bool = handsFree && reach <= this.k.armReach && AbsF(side) >= this.k.sideOff;
+    let planted: Bool = this.gait.left.justPlanted || this.gait.right.justPlanted;
+    if IsDefined(this.hand) && (!keep || NotEquals(right, this.handRight)) {
+      this.Drop(player, this.hand);
+      this.hand = null;
+      return;
+    };
+    if !IsDefined(this.hand) {
+      if keep && AbsF(side) >= this.k.sideOn && (this.mode == 3 || planted) {
+        this.handRight = right;
+        this.handSide = right ? 1 : -1;
+        this.hand = this.Add(player, right ? n"ikRightArm" : n"ikLeftArm", point, 0.12, 0.15);
+      };
+    } else {
+      if this.mode == 3 {
+        this.Move(player, this.hand, point);
+      } else {
+        if planted {
+          this.Drop(player, this.hand);
+          this.hand = this.Add(player, right ? n"ikRightArm" : n"ikLeftArm", point, 0.06, 0.10);
+        };
+      };
+    };
+    if IsDefined(this.hand) {
+      this.handFrames += 1;
+      let slot: Vector4;
+      if CyberfallSlotPos(player, this.handRight ? n"RightHand" : n"LeftHand", slot) {
+        ArrayPush(this.handErrs, Vector4.Distance(slot, point));
+      };
+    };
+  }
+
+  // Test build: what the feet actually do, read from the body's own slots. Silent when the slots do not resolve.
+  private final func Measure(player: ref<PlayerPuppet>, p: Vector4, n: Vector4, t: Vector4, lt: Vector4, rt: Vector4) -> Void {
+    let ls: Vector4;
+    let rs: Vector4;
+    if !CyberfallSlotPos(player, n"LeftFoot", ls) || !CyberfallSlotPos(player, n"RightFoot", rs) {
+      return;
+    };
+    this.slotsOk = true;
+    if this.gait.left.planted {
+      ArrayPush(this.errs, Vector4.Distance(ls, lt));
+    };
+    if this.gait.right.planted {
+      ArrayPush(this.errs, Vector4.Distance(rs, rt));
+    };
+    let diff: Float = CfDot(CfSub(ls, rs), t);
+    if AbsF(diff) > 0.02 {
+      let sign: Int32 = diff > 0.0 ? 1 : -1;
+      if this.swapSign != 0 && sign != this.swapSign {
+        ArrayPush(this.swapTimes, this.runTime);
+      };
+      this.swapSign = sign;
+    };
+    ArrayPush(this.fa, CfDot(CfSub(ls, p), t));
+    if this.sampling && this.frame % 6 == 0 {
+      let dl: Vector4 = CfSub(ls, p);
+      let dr: Vector4 = CfSub(rs, p);
+      let tl: Vector4 = CfSub(lt, p);
+      let tr: Vector4 = CfSub(rt, p);
+      CyberfallLog("pose_sample", "\"mode\":" + IntToString(this.mode) + ",\"ph\":" + CyberfallF(this.gait.phase)
+        + ",\"l_slot\":" + CyberfallVec(new Vector4(CfDot(dl, t), CfDot(dl, n), dl.Z, 0.0)) + ",\"l_tgt\":" + CyberfallVec(new Vector4(CfDot(tl, t), CfDot(tl, n), tl.Z, 0.0))
+        + ",\"r_slot\":" + CyberfallVec(new Vector4(CfDot(dr, t), CfDot(dr, n), dr.Z, 0.0)) + ",\"r_tgt\":" + CyberfallVec(new Vector4(CfDot(tr, t), CfDot(tr, n), tr.Z, 0.0))
+        + ",\"l_planted\":" + (this.gait.left.planted ? "true" : "false") + ",\"r_planted\":" + (this.gait.right.planted ? "true" : "false"));
+    };
+  }
+
+  // The kick: the body gets the double jump push-off. Returns whether the call succeeded.
+  public final func Kick(scriptInterface: ref<StateGameScriptInterface>) -> Void {
+    if this.mode < 1 {
+      return;
+    };
+    CyberfallLog("pose_kick", "\"ok\":" + (scriptInterface.PushAnimationEvent(n"DoubleJump") ? "true" : "false") + ",\"mode\":" + IntToString(this.mode));
+  }
+
+  // Take every target off. Safe to call at any time, from any state.
+  public final func Release(player: ref<PlayerPuppet>) -> Int32 {
+    let had: Int32 = this.Live();
+    if !IsDefined(player) {
+      this.leftFoot = null;
+      this.rightFoot = null;
+      this.hand = null;
+      ArrayClear(this.pending);
+      return had;
+    };
+    this.Drop(player, this.leftFoot);
+    this.leftFoot = null;
+    this.Drop(player, this.rightFoot);
+    this.rightFoot = null;
+    this.Drop(player, this.hand);
+    this.hand = null;
+    if ArraySize(this.pending) > 0 {
+      // Tick may not run in the next state (climbing skips it); this makes sure the parked ones go.
+      let flush: ref<CfPoseFlush> = new CfPoseFlush();
+      flush.game = player.GetGame();
+      GameInstance.GetDelaySystem(player.GetGame()).DelayCallback(flush, 0.1);
+    };
+    return had;
+  }
+
+  // Remove everything parked, whatever its age. Called from the delayed flush.
+  public final func Flush(player: ref<PlayerPuppet>) -> Void {
+    if !IsDefined(player) {
+      ArrayClear(this.pending);
+      return;
+    };
+    for target in this.pending {
+      this.Remove(player, target);
+    };
+    ArrayClear(this.pending);
+  }
+
+  // Every locomotion frame, in every state. Returns how many targets it found outside a run (a leak).
+  public final func Tick(player: ref<PlayerPuppet>, running: Bool) -> Int32 {
+    let leaked: Int32 = 0;
+    let keep: array<ref<CfIkTarget>>;
+    this.frame += 1;
+    for target in this.pending {
+      if this.frame - target.bornFrame >= 2 {
+        this.Remove(player, target);
+      } else {
+        ArrayPush(keep, target);
+      };
+    };
+    this.pending = keep;
+    if this.Live() > 0 && (!running || this.frame - this.lastRunFrame > 2) {
+      leaked = this.Release(player);
+    };
+    return leaked;
+  }
+
+  // The `pose` object of a run_end line. Call after Release, so `live` is what is still held.
+  public final func Summary() -> String {
+    let n: Int32 = ArraySize(this.errs);
+    let late: Int32 = n * 2 / 3;
+    let lateSwaps: Int32 = 0;
+    let i: Int32 = 0;
+    while i < ArraySize(this.swapTimes) {
+      if this.swapTimes[i] >= this.runTime * 0.6667 {
+        lateSwaps += 1;
+      };
+      i += 1;
+    };
+    let lateSpan: Float = MaxF(this.runTime * 0.3333, 0.05);
+    let s: String = "{\"mode\":" + IntToString(this.mode) + ",\"adds\":" + IntToString(this.adds) + ",\"removes\":" + IntToString(this.removes)
+      + ",\"deferred\":" + IntToString(this.deferred) + ",\"live\":" + IntToString(this.Live()) + ",\"steps\":" + IntToString(this.gait.steps)
+      + ",\"dist\":" + CyberfallF(this.dist) + ",\"hand_frames\":" + IntToString(this.handFrames) + ",\"hand_side\":" + IntToString(this.handSide)
+      + ",\"feet_frames\":" + IntToString(this.feetFrames) + ",\"api_fail\":" + IntToString(this.apiFails)
+      + ",\"ids\":[" + IntToString(this.idMax < 0 ? 0 : this.idMin) + "," + IntToString(Max(this.idMax, 0)) + "]";
+    if this.slotsOk {
+      let faMin: Float = 1000.0;
+      let faMax: Float = -1000.0;
+      i = 0;
+      while i < ArraySize(this.fa) {
+        faMin = MinF(faMin, this.fa[i]);
+        faMax = MaxF(faMax, this.fa[i]);
+        i += 1;
+      };
+      s += ",\"slots\":true,\"err_med\":" + CyberfallF(CfMedianFrom(this.errs, 0)) + ",\"err_max\":" + CyberfallF(CfMaxOf(this.errs))
+        + ",\"err_late\":" + CyberfallF(CfMedianFrom(this.errs, late)) + ",\"hand_err_med\":" + CyberfallF(CfMedianFrom(this.handErrs, 0))
+        + ",\"swaps_s\":" + CyberfallF(Cast<Float>(ArraySize(this.swapTimes)) / MaxF(this.runTime, 0.05))
+        + ",\"swaps_s_late\":" + CyberfallF(Cast<Float>(lateSwaps) / lateSpan)
+        + ",\"fa_range\":" + CyberfallF(faMax - faMin);
+    } else {
+      s += ",\"slots\":false";
+    };
+    return s + "}";
+  }
+}
