@@ -24,6 +24,8 @@ pub struct PilotState {
     pub last_wall_normal: Vec3,
     pub time_since_wall: f32,
     pub grounded_since_wall: bool,
+    /// The wall stick is against the run (see `WallState::turning`).
+    pub wall_turning: bool,
     pub mantle_from: Vec3,
     pub mantle_to: Vec3,
     pub camera: CameraOut,
@@ -44,6 +46,7 @@ impl PilotState {
             last_wall_normal: Vec3::ZERO,
             time_since_wall: 0.0,
             grounded_since_wall: true,
+            wall_turning: false,
             mantle_from: position,
             mantle_to: position,
             camera: CameraOut { eye_height: t.stand_eye_height, roll: 0.0 },

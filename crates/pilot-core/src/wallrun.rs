@@ -24,6 +24,7 @@ fn wall_state(s: &PilotState, running: bool) -> WallState {
         last_normal: s.last_wall_normal,
         time_since_wall: s.time_since_wall,
         grounded_since_wall: s.grounded_since_wall,
+        turning: s.wall_turning,
     }
 }
 
@@ -42,6 +43,7 @@ fn apply(s: &mut PilotState, w: &WallState) {
     s.last_wall_normal = w.last_normal;
     s.time_since_wall = w.time_since_wall;
     s.grounded_since_wall = w.grounded_since_wall;
+    s.wall_turning = w.turning;
 }
 
 /// Nearest wall within stick distance to either side of the player's motion.
@@ -86,6 +88,7 @@ pub fn leave(s: &mut PilotState) {
     s.last_wall_normal = s.wall_normal;
     s.time_since_wall = 0.0;
     s.grounded_since_wall = false;
+    s.wall_turning = false;
 }
 
 /// Jump off the current wall. Leaves the double jump available.

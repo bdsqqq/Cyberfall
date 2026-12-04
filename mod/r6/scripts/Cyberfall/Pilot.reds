@@ -226,26 +226,31 @@ public func CfKickVelocity(velocity: Vector4, normal: Vector4, wishIn: Vector4, 
 }
 
 public func CfRunVelocity(velocity: Vector4, normal: Vector4, elapsed: Float, dt: Float, wish: Vector4, k: ref<CyberfallK>) -> Vector4 {
-  let tangent: Vector4 = CfRunTangent(velocity, normal);
-  let along: Float = CfDot(velocity, tangent);
-  let sector: Int32 = CfWishAlong(wish, velocity, normal);
-  if sector == 0 {
-    if along < k.speed {
-      along = k.speed - (k.speed - along) * ExpF(-k.accelRate * dt);
+  let side: Vector4 = CfV(-normal.Y, normal.X, 0.0);
+  let wishSide: Float = CfDot(wish, side);
+  let horizontal: Vector4;
+  if CfDot(wish, wish) > 0.0 && AbsF(wishSide) >= AbsF(CfDot(wish, normal)) {
+    // The stick points along the wall: that way is forward. `a` is below zero while V still moves the other way.
+    let dir: Vector4 = wishSide >= 0.0 ? side : CfScale(side, -1.0);
+    let a: Float = CfDot(velocity, dir);
+    if a < -k.stallSpeed {
+      a = a * ExpF(-k.friction * k.brakeScale * dt);
     } else {
-      along = k.speed + (along - k.speed) * ExpF(-k.friction * dt);
+      if a < k.speed {
+        a = k.speed - (k.speed - a) * ExpF(-k.accelRate * dt);
+      } else {
+        a = k.speed + (a - k.speed) * ExpF(-k.friction * dt);
+      };
     };
+    horizontal = CfScale(dir, a);
   } else {
-    if sector == 2 {
-      along = along * ExpF(-k.friction * k.brakeScale * dt);
-    } else {
-      along = along * ExpF(-k.friction * dt);
-    };
+    let tangent: Vector4 = CfRunTangent(velocity, normal);
+    horizontal = CfScale(tangent, CfDot(velocity, tangent) * ExpF(-k.friction * dt));
   };
   let slip: Float = MaxF(elapsed - k.slipStart, 0.0);
   let target: Float = k.lift - k.sinkRamp * elapsed - k.gravity * slip;
   let vertical: Float = velocity.Z + k.verticalDamping * (target - velocity.Z) * dt;
-  return CfV(tangent.X * along, tangent.Y * along, vertical);
+  return CfV(horizontal.X, horizontal.Y, vertical);
 }
 
 // ---- wall state ----
@@ -257,9 +262,12 @@ public class CfWallState {
   public let lastNormal: Vector4;
   public let timeSinceWall: Float;
   public let groundedSinceWall: Bool;
+  // The stick is turning the run around: slow is expected, so a stall does not end the run.
+  public let turning: Bool;
 
   public final func Reset() -> Void {
     this.running = false;
+    this.turning = false;
     this.normal = CfV(0.0, 0.0, 0.0);
     this.elapsed = 0.0;
     this.lastNormal = CfV(0.0, 0.0, 0.0);
@@ -275,6 +283,7 @@ public class CfWallState {
     s.lastNormal = this.lastNormal;
     s.timeSinceWall = this.timeSinceWall;
     s.groundedSinceWall = this.groundedSinceWall;
+    s.turning = this.turning;
     return s;
   }
 
@@ -282,6 +291,7 @@ public class CfWallState {
   public final func Left() -> ref<CfWallState> {
     let s: ref<CfWallState> = this.Copy();
     s.running = false;
+    s.turning = false;
     s.lastNormal = this.normal;
     s.timeSinceWall = 0.0;
     s.groundedSinceWall = false;
@@ -344,6 +354,7 @@ public func CfSingle(state: ref<CfWallState>, velocity: Vector4, has: Bool, rNor
     };
     let started: ref<CfWallState> = state.Copy();
     started.running = true;
+    started.turning = false;
     started.normal = normal;
     started.elapsed = 0.0;
     out.velocity = CfEntryVelocity(velocity, normal, k);
@@ -356,13 +367,21 @@ public func CfSingle(state: ref<CfWallState>, velocity: Vector4, has: Bool, rNor
 
   let s: ref<CfWallState> = state.Copy();
   let ended: Int32 = 0;
+  let sector: Int32 = CfWishAlong(wish, velocity, s.normal);
+  if sector == 2 {
+    s.turning = true;
+  } else {
+    if sector != 0 || CfFlatLen(velocity) >= k.stallSpeed {
+      s.turning = false;
+    };
+  };
   if input.jump {
     ended = 1;
   } else {
     if s.elapsed >= k.timeLimit {
       ended = 2;
     } else {
-      if input.crouch || CfDot(wish, s.normal) > k.detachDot || CfFlatLen(velocity) < k.stallSpeed {
+      if input.crouch || CfDot(wish, s.normal) > k.detachDot || (!s.turning && CfFlatLen(velocity) < k.stallSpeed) {
         ended = 3;
       } else {
         if touching {
@@ -571,10 +590,15 @@ public class CfWall {
       let n: Vector4 = this.state.normal;
       let alongV: Vector4 = CfFlat(CfSub(this.velocity, CfScale(n, CfDot(this.velocity, n))));
       let speed: Float = CfFlatLen(alongV);
-      if speed > 0.001 && speed < this.runSpeed {
-        this.velocity = CfAdd(this.velocity, CfScale(alongV, this.runSpeed / speed - 1.0));
+      if this.state.turning {
+        // A turn the player asked for is not a bump: nothing is given back.
+        this.runSpeed = MinF(speed, this.k.speed);
+      } else {
+        if speed > 0.001 && speed < this.runSpeed {
+          this.velocity = CfAdd(this.velocity, CfScale(alongV, this.runSpeed / speed - 1.0));
+        };
+        this.runSpeed = MinF(MaxF(this.runSpeed, speed), this.k.speed);
       };
-      this.runSpeed = MinF(MaxF(this.runSpeed, speed), this.k.speed);
       this.velocity = CfSub(this.velocity, CfScale(n, this.k.glue));
     };
     this.last = out;

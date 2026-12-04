@@ -49,6 +49,8 @@ pub struct WallState {
     pub last_normal: Vec3,
     pub time_since_wall: f32,
     pub grounded_since_wall: bool,
+    /// The stick is against the run: the player is turning around, so a slow run is not a stalled one.
+    pub turning: bool,
 }
 
 impl Default for WallState {
@@ -61,6 +63,7 @@ impl Default for WallState {
             last_normal: Vec3::ZERO,
             time_since_wall: 0.0,
             grounded_since_wall: true,
+            turning: false,
         }
     }
 }
@@ -95,7 +98,7 @@ pub struct WallStep {
 
 /// The host saw the player land: any wall may be grabbed again.
 pub fn touched_ground(state: &WallState) -> WallState {
-    WallState { running: false, grounded_since_wall: true, ..*state }
+    WallState { running: false, grounded_since_wall: true, turning: false, ..*state }
 }
 
 /// Whether a run may start on a wall with `normal`.
@@ -177,25 +180,31 @@ pub fn wish_along(wish: Vec3, velocity: Vec3, normal: Vec3) -> WishAlong {
 /// holds `wallrun_speed`, a neutral stick or pushing into the wall goes to zero, and pushing back
 /// brakes harder. Pushing away ends the run elsewhere. Speed below the goal climbs to it.
 pub fn run_velocity(velocity: Vec3, normal: Vec3, elapsed: f32, dt: f32, wish: Vec3, t: &Tuning) -> Vec3 {
-    let tangent = run_tangent(velocity, normal);
-    let mut along = velocity.dot(tangent);
-    match wish_along(wish, velocity, normal) {
-        WishAlong::Forward => {
-            if along < t.wallrun_speed {
-                along = t.wallrun_speed - (t.wallrun_speed - along) * (-t.wallrun_accel_rate * dt).exp();
-            } else {
-                // Friction: whatever you carry above the wall's cap bleeds off.
-                along = t.wallrun_speed + (along - t.wallrun_speed) * (-t.wallrun_friction * dt).exp();
-            }
+    let side = UP.cross(normal);
+    let wish_side = wish.dot(side);
+    let horizontal_v = if wish != Vec3::ZERO && wish_side.abs() >= wish.dot(normal).abs() {
+        // The stick points along the wall: that way is forward. `a` is below zero while V still moves the other way.
+        let dir = if wish_side >= 0.0 { side } else { -side };
+        let mut a = velocity.dot(dir);
+        if a < -t.wallrun_stall_speed {
+            // Against the run: brake harder than plain friction, then run the other way (zweek, about 13:45).
+            a *= (-t.wallrun_friction * t.wallrun_brake_scale * dt).exp();
+        } else if a < t.wallrun_speed {
+            a = t.wallrun_speed - (t.wallrun_speed - a) * (-t.wallrun_accel_rate * dt).exp();
+        } else {
+            // Friction: whatever you carry above the wall's cap bleeds off.
+            a = t.wallrun_speed + (a - t.wallrun_speed) * (-t.wallrun_friction * dt).exp();
         }
-        WishAlong::Backward => along *= (-t.wallrun_friction * t.wallrun_brake_scale * dt).exp(),
-        WishAlong::Stop | WishAlong::Away => along *= (-t.wallrun_friction * dt).exp(),
-    }
+        dir * a
+    } else {
+        let tangent = run_tangent(velocity, normal);
+        tangent * (velocity.dot(tangent) * (-t.wallrun_friction * dt).exp())
+    };
     // Small lift at first, sinking the longer the run lasts; gravity takes over after `wallrun_slip_start`.
     let slip = (elapsed - t.wallrun_slip_start).max(0.0);
     let target = t.wallrun_lift - t.wallrun_sink_ramp * elapsed - t.gravity * slip;
     let vertical = velocity.z + t.wallrun_vertical_damping * (target - velocity.z) * dt;
-    tangent * along + UP * vertical
+    horizontal_v + UP * vertical
 }
 
 /// Camera lean away from the wall.
@@ -210,6 +219,7 @@ pub fn leave(state: &WallState) -> WallState {
         last_normal: state.normal,
         time_since_wall: 0.0,
         grounded_since_wall: false,
+        turning: false,
         ..*state
     }
 }
@@ -278,13 +288,24 @@ fn single(
     }
 
     let mut s = *state;
+    // Pushing against the run starts a turn. It lasts until the run is going the new way at a real speed,
+    // so crossing zero speed on the way round is not a stall. Any other stick clears it.
+    match wish_along(input.as_input().wish_dir(), velocity, s.normal) {
+        WishAlong::Backward => s.turning = true,
+        WishAlong::Forward => {
+            if horizontal(velocity).length() >= t.wallrun_stall_speed {
+                s.turning = false;
+            }
+        }
+        WishAlong::Stop | WishAlong::Away => s.turning = false,
+    }
     let ended = if input.jump_pressed {
         Some(WallEnd::Kicked)
     } else if s.elapsed >= t.wallrun_time_limit {
         Some(WallEnd::TimedOut)
     } else if input.crouch_pressed
         || input.as_input().wish_dir().dot(s.normal) > t.wallrun_detach_dot
-        || horizontal(velocity).length() < t.wallrun_stall_speed
+        || (!s.turning && horizontal(velocity).length() < t.wallrun_stall_speed)
     {
         Some(WallEnd::Detached)
     } else if let Some(wall) = touching {
