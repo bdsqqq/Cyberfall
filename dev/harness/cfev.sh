@@ -19,6 +19,7 @@ case "$1" in
     case "$2" in ''|*[!A-Za-z0-9_.-]*) echo "usage: cfev.sh slice TAG" >&2; exit 2;; esac
     ssh -o BatchMode=yes bdsqqq@lgo-z2e sh -s "$2" <<REMOTE
 awk -v t="\$1" 'BEGIN { s = "CFMARK start " t; e = "CFMARK end " t; n = 0; pairs = 0; starts = 0 }
+  { sub(/\r\$/, "") }
   \$0 == s { on = 1; starts++; n = 0; next }
   \$0 == e { if (on) { pairs++; m = n; for (i = 1; i <= n; i++) keep[i] = buf[i] } on = 0; next }
   on { buf[++n] = \$0 }
