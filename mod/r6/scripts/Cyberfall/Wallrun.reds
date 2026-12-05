@@ -52,8 +52,20 @@ protected func OnUpdate(timeDelta: Float, stateContext: ref<StateContext>, scrip
 @wrapMethod(LocomotionAirEvents)
 public func OnExit(stateContext: ref<StateContext>, scriptInterface: ref<StateGameScriptInterface>) -> Void {
   this.CyberfallRestoreGravity(stateContext, scriptInterface);
-  CyberfallSystem.Get(scriptInterface.GetGame()).Pose().Release(scriptInterface.executionOwner as PlayerPuppet);
+  // Keeps a ClipHold float across jump -> fall / doubleJump handoffs; the next air frame refreshes it or Tick ends it.
+  CyberfallSystem.Get(scriptInterface.GetGame()).Pose().ReleaseKeepHold(scriptInterface.executionOwner as PlayerPuppet);
   wrappedMethod(stateContext, scriptInterface);
+}
+
+// Mode ClipHold: the slide float goes on at jump entry, after vanilla's own Jump event, so the slide start clip runs before
+// the wall is reached. Released with the run (Pose.Release) or when no run follows within 1.0 s (Pose.KeepHold).
+@wrapMethod(JumpEvents)
+protected func OnEnter(stateContext: ref<StateContext>, scriptInterface: ref<StateGameScriptInterface>) -> Void {
+  wrappedMethod(stateContext, scriptInterface);
+  let sys: ref<CyberfallSystem> = CyberfallSystem.Get(scriptInterface.GetGame());
+  if sys.HoldFromJump() && sys.MayWallrun(scriptInterface) {
+    sys.Pose().StartHold(scriptInterface);
+  };
 }
 
 // A forced state change (cutscene, vehicle, death) skips OnExit: without this a wallrun left the
@@ -169,7 +181,14 @@ private final func CyberfallWallUpdate(timeDelta: Float, stateContext: ref<State
       this.CyberfallRestoreGravity(stateContext, scriptInterface);
       CyberfallLevelCamera(scriptInterface);
     };
-    sys.Pose().Release(scriptInterface.executionOwner as PlayerPuppet);
+    // A ClipHold float may outlive this frame (the first jump frames can still touch the ground); it is refreshed while the
+    // state stays a wallrun air state and Cyberfall may run, and ended by a ground state, Tick, or its 1.0 s timeout.
+    sys.Pose().ReleaseKeepHold(scriptInterface.executionOwner as PlayerPuppet);
+    if CyberfallIsWallrunAirState(state) && sys.MayWallrun(scriptInterface) {
+      sys.Pose().KeepHold(scriptInterface, timeDelta, false);
+    } else {
+      sys.Pose().EndHold(scriptInterface);
+    };
     return;
   };
   if wasRunning && Equals(state, n"dodgeAir") {
@@ -204,6 +223,7 @@ private final func CyberfallWallUpdate(timeDelta: Float, stateContext: ref<State
     stateContext.SetPermanentIntParameter(n"currentNumberOfAirDodges", 0, true);
     stateContext.SetPermanentBoolParameter(n"disableAirDash", false, true);
   };
+  sys.Pose().KeepHold(scriptInterface, timeDelta, running);
   if !running && !wasRunning && Equals(sys.poseSetting, CyberfallPoseSetting.SlidePose) {
     sys.Pose().Anticipate(scriptInterface, wall.reading.has, wall.reading.distance);
   };
@@ -224,8 +244,9 @@ private final func CyberfallWallUpdate(timeDelta: Float, stateContext: ref<State
     sys.LogPoseCaps(player, scriptInterface);
     let mode: Int32 = sys.NextPoseMode();
     pose.BeginRun(mode, sys.PoseSampling(mode));
+    pose.BeginClip(player, scriptInterface);
     if sys.PoseLabelOn() {
-      CyberfallScreenLabel(scriptInterface.GetGame(), "CYBERFALL POSE " + (mode == 0 ? "A" : (mode == 1 ? "B" : (mode == 2 ? "C" : (mode == 3 ? "D" : (mode == 4 ? "E" : (mode == 5 ? "F" : (mode == 6 ? "G" : "H"))))))));
+      CyberfallScreenLabel(scriptInterface.GetGame(), "CYBERFALL POSE " + CfPoseModeName(mode));
     };
     let wish: Vector4 = wall.input.Wish();
     CyberfallLog("run_start", "\"v_in\":" + CyberfallVec(velocity) + ",\"v_cmd\":" + CyberfallVec(wanted) + "," + CyberfallHost(stateContext, scriptInterface, timeDelta)

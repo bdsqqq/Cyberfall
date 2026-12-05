@@ -102,3 +102,19 @@ Correction (5 Dec, research A3, `docs/research/a3.md`): the table above overstat
 39/45 mm relative to the hips, but both still move ~140 mm in world Z, so the capture does not show world pinning. Hip bob comes from the
 gait clips themselves (they animate `Hips` before IK), so no script input stops it; only a replaced clip does. See `docs/research/` and
 `dev/asset-proto/` (offline prototype, untested in game; the packed `.archive` is not committed, rebuild with `tools/make.sh`).
+
+## 5 Dec: asset-route modes (compiled, NOT RUN IN GAME)
+
+Pose settings for the `dev/asset-proto` test (steps in `dev/asset-proto/README.md`). Default stays `Glide` (D). All four keep the
+wall hand (position only) and release like the others, plus a delayed second clear of the wrapper.
+
+| setting | mode | legs | hand |
+|---|---|---|---|
+| `Clip` | 8 | wrapper `cyberfall_wallrun` = 1 (hips + legs held), no foot IK | yes |
+| `ClipLegs` | 9 | wrapper `cyberfall_wallrun_legs` = 1 (legs held, hips bob), no foot IK | yes |
+| `ClipIK` | 10 | `cyberfall_wallrun` + skate foot IK | yes |
+| `ClipHold` | 11 | no wrapper; `slide` float held from jump entry to release (1.0 s give-up with no run) | yes |
+
+Without `CyberfallWallrunLegs.archive` installed, 8 and 9 behave like `Hide` minus the hiding (hand only) and 10 like `Glide`.
+Harness: `dev/harness/clip-test.sh` (wall A/B, profiles + 70 degree video), `clip-ground.sh` (ground control), `prof-sum.py`.
+

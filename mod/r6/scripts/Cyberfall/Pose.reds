@@ -40,6 +40,52 @@ public enum CyberfallPoseSetting {
   Sink = 6,
   Hide = 7,
   SlidePose = 8,
+  // Asset route (dev/asset-proto, needs CyberfallWallrunLegs.archive + .archive.xl installed): pose modes 8-11.
+  Clip = 9,
+  ClipLegs = 10,
+  ClipIK = 11,
+  ClipHold = 12,
+}
+
+// The anim wrappers that gate dev/asset-proto's CyberfallWallrunLegs.archive.xl animsets. cyberfall_wallrun: hips and legs
+// held still; cyberfall_wallrun_legs: legs held relative to the vanilla hips (the hips keep their bob). Same event vanilla and
+// UTPP use (utpp_body.reds): AnimWrapperWeightSetter queued on the player. Without the archive installed this is a no-op.
+public func CfWallrunWrapperKey(legsOnly: Bool) -> CName {
+  return legsOnly ? n"cyberfall_wallrun_legs" : n"cyberfall_wallrun";
+}
+
+public func CfWallrunWrapperSet(player: ref<PlayerPuppet>, key: CName, value: Float) -> Void {
+  if !IsDefined(player) {
+    return;
+  };
+  let evt: ref<AnimWrapperWeightSetter> = new AnimWrapperWeightSetter();
+  evt.key = key;
+  evt.value = value;
+  player.QueueEvent(evt);
+}
+
+// Both wrappers to 0. Clearing an already-clear wrapper is harmless.
+public func CfWallrunWrapperClearAll(player: ref<PlayerPuppet>) -> Void {
+  CfWallrunWrapperSet(player, n"cyberfall_wallrun", 0.0);
+  CfWallrunWrapperSet(player, n"cyberfall_wallrun_legs", 0.0);
+}
+
+// CET console / harness: Game.CfWallrunLegsWrapper(Game.GetPlayer(), true) sets cyberfall_wallrun; false clears both.
+public func CfWallrunLegsWrapper(player: ref<PlayerPuppet>, on: Bool) -> Void {
+  if on {
+    CfWallrunWrapperSet(player, n"cyberfall_wallrun", 1.0);
+  } else {
+    CfWallrunWrapperClearAll(player);
+  };
+}
+
+// Same for the legs-only variant: Game.CfWallrunLegsOnlyWrapper(Game.GetPlayer(), true).
+public func CfWallrunLegsOnlyWrapper(player: ref<PlayerPuppet>, on: Bool) -> Void {
+  if on {
+    CfWallrunWrapperSet(player, n"cyberfall_wallrun_legs", 1.0);
+  } else {
+    CfWallrunWrapperClearAll(player);
+  };
 }
 
 public class CfIkTarget {
@@ -57,6 +103,23 @@ public func CyberfallSlotPos(player: ref<PlayerPuppet>, slot: CName, out pos: Ve
   };
   pos = WorldPosition.ToVector4(WorldTransform.GetWorldPosition(wt));
   return true;
+}
+
+// The on-screen name of a pose mode (Cycle builds): A-H for 0-7, then the asset-route modes by name.
+public func CfPoseModeName(mode: Int32) -> String {
+  if mode == 8 {
+    return "CLIP";
+  };
+  if mode == 9 {
+    return "CLIP LEGS";
+  };
+  if mode == 10 {
+    return "CLIP IK";
+  };
+  if mode == 11 {
+    return "CLIP HOLD";
+  };
+  return mode == 0 ? "A" : (mode == 1 ? "B" : (mode == 2 ? "C" : (mode == 3 ? "D" : (mode == 4 ? "E" : (mode == 5 ? "F" : (mode == 6 ? "G" : "H"))))));
 }
 
 // Test builds only: names the pose a run used, so the player can say which one looked right.
@@ -162,7 +225,9 @@ public class CfPoseFlush extends DelayCallback {
 public class CfPose {
   public let k: ref<CfPoseK>;
   public let gait: ref<CfGait>;
-  // 0 off, 1 fall pose only, 2 step (a new fixed target per step), 3 glide (targets that follow V).
+  // 0 off, 1 fall pose only, 2 step (a new fixed target per step), 3 glide (targets that follow V), 4 orient, 5 sink, 6 hide,
+  // 7 slide pose, 8 clip (wrapper cyberfall_wallrun + hand), 9 clip legs (cyberfall_wallrun_legs + hand), 10 clip + skate feet
+  // + hand, 11 clip hold (slide float held from jump entry + hand).
   public let mode: Int32;
   public let frame: Int32;
   public let lastRunFrame: Int32;
@@ -186,6 +251,17 @@ public class CfPose {
   public let slideOn: Bool;
   public let antUntil: Int32;
   public let lastSI: ref<StateGameScriptInterface>;
+  // Modes 8-10 (Clip, ClipLegs, ClipIK): an anim wrapper is set for the run; every release clears it, and the delayed flush
+  // clears it once more (wrapperFlush) in case the first clear raced a state change.
+  public let wrapperOn: Bool;
+  public let wrapperFlush: Bool;
+  // Mode 11 (ClipHold): the graph's slide float held from jump entry until the run ends or the flight does. Owned separately
+  // from mode 7's slideOn; see StartHold / KeepHold / EndHold.
+  public let holdOn: Bool;
+  public let holdRan: Bool;
+  public let holdAir: Float;
+  public let holdLastFrame: Int32;
+  public let holdSI: ref<StateGameScriptInterface>;
   public let legMeshes: array<ref<IComponent>>;
   public let orientOn: Bool = true;
   public let axisT: Vector4;
@@ -411,6 +487,10 @@ public class CfPose {
   public final func RunFrame(player: ref<PlayerPuppet>, scriptInterface: ref<StateGameScriptInterface>, p: Vector4, n: Vector4, t: Vector4, f: Vector4, gap: Float, along: Float, dt: Float, handsFree: Bool) -> Void {
     this.lastRunFrame = this.frame;
     this.dist += AbsF(along) * dt;
+    if this.mode >= 8 && this.mode <= 10 && !this.wrapperOn {
+      // An air-state change mid-run (jump -> fall) goes through OnExit's release, which clears the wrapper: set it again.
+      this.BeginClip(player, scriptInterface);
+    };
     if this.mode == 0 || this.runTime < this.k.engageDelay {
       return;
     };
@@ -439,8 +519,9 @@ public class CfPose {
     };
     this.axisT = t;
     this.axisN = n;
-    if this.mode == 6 {
-      // Hide mode keeps the wall hand (the player's favourite part): no feet, only the arm target.
+    if this.mode == 6 || this.mode == 8 || this.mode == 9 || this.mode == 11 {
+      // Hide mode keeps the wall hand (the player's favourite part): no feet, only the arm target. The clip modes (8 Clip,
+      // 9 ClipLegs, 11 ClipHold) do the same, so the legs show the clip (or the held slide float) alone.
       this.HandFrame(player, p, n, t, f, gap, handsFree);
       return;
     };
@@ -451,7 +532,7 @@ public class CfPose {
     this.axisN = n;
     let lt: Vector4 = CfFootTarget(this.gait.left, this.gait.phase, stride, duty, p, n, t, f, gap, true, this.k);
     let rt: Vector4 = CfFootTarget(this.gait.right, this.gait.phase, stride, duty, p, n, t, f, gap, false, this.k);
-    if this.mode == 3 || this.mode == 7 {
+    if this.mode == 3 || this.mode == 7 || this.mode == 10 {
       // Skate: no gait. The wall-side foot leads and sits low, the other trails higher; both fixed relative to V.
       let nearRight: Bool = CfWallSide(n, f) > 0.0;
       let hipsAt: Vector4;
@@ -644,10 +725,96 @@ public class CfPose {
     scriptInterface.SetAnimationParameterFloat(n"slide", 1.0);
   }
 
+  // Modes 8-10: set the run's anim wrapper. Mode 11: start the slide-float hold if the jump did not (a run entered from a
+  // fall or a double jump). Called right after BeginRun, at wall contact.
+  public final func BeginClip(player: ref<PlayerPuppet>, scriptInterface: ref<StateGameScriptInterface>) -> Void {
+    if this.mode == 11 && !this.holdOn {
+      this.StartHold(scriptInterface);
+    };
+    if this.mode < 8 || this.mode > 10 || !IsDefined(player) {
+      return;
+    };
+    CfWallrunWrapperSet(player, CfWallrunWrapperKey(this.mode == 9), 1.0);
+    this.wrapperOn = true;
+  }
+
+  // Clears both wrappers if a run set one. Without a player the flag stays up and Tick clears it later.
+  public final func ClearWrapper(player: ref<PlayerPuppet>) -> Bool {
+    if !this.wrapperOn || !IsDefined(player) {
+      return false;
+    };
+    CfWallrunWrapperClearAll(player);
+    this.wrapperOn = false;
+    this.wrapperFlush = true;
+    return true;
+  }
+
+  // Mode 11: start holding the slide float. Called from JumpEvents.OnEnter, so before any wall is seen.
+  public final func StartHold(scriptInterface: ref<StateGameScriptInterface>) -> Void {
+    if !IsDefined(scriptInterface) {
+      return;
+    };
+    this.holdOn = true;
+    this.holdRan = false;
+    this.holdAir = 0.0;
+    this.holdLastFrame = this.frame;
+    this.holdSI = scriptInterface;
+    if !scriptInterface.SetAnimationParameterFloat(n"slide", 1.0) {
+      this.Fail("SetAnimationParameterFloat:slide(hold)");
+    };
+  }
+
+  // Every eligible air frame while held: write the float again through this frame's interface. Before any run, the hold
+  // gives up after 1.0 s of flight (a jump that found no wall); once a run started, run end releases it.
+  public final func KeepHold(scriptInterface: ref<StateGameScriptInterface>, dt: Float, running: Bool) -> Void {
+    if !this.holdOn {
+      return;
+    };
+    if running {
+      this.holdRan = true;
+    } else {
+      this.holdAir += dt;
+      if !this.holdRan && this.holdAir > 1.0 {
+        this.EndHold(scriptInterface);
+        return;
+      };
+    };
+    this.holdLastFrame = this.frame;
+    this.holdSI = scriptInterface;
+    scriptInterface.SetAnimationParameterFloat(n"slide", 1.0);
+  }
+
+  // Stop holding: one write of 0 through the given interface, or the last one seen when `scriptInterface` is null.
+  public final func EndHold(scriptInterface: ref<StateGameScriptInterface>) -> Void {
+    if !this.holdOn {
+      return;
+    };
+    this.holdOn = false;
+    let si: ref<StateGameScriptInterface> = IsDefined(scriptInterface) ? scriptInterface : this.holdSI;
+    if IsDefined(si) {
+      si.SetAnimationParameterFloat(n"slide", 0.0);
+    };
+    this.holdSI = null;
+  }
+
   // Take every target off. Safe to call at any time, from any state.
   public final func Release(player: ref<PlayerPuppet>) -> Int32 {
+    return this.ReleaseAll(player, true);
+  }
+
+  // As Release, but a ClipHold float survives: used by the air states' OnExit, which also fires on a jump -> fall handoff.
+  // The next air state refreshes the hold (KeepHold); a ground state's Release, or Tick, ends it.
+  public final func ReleaseKeepHold(player: ref<PlayerPuppet>) -> Int32 {
+    return this.ReleaseAll(player, false);
+  }
+
+  private final func ReleaseAll(player: ref<PlayerPuppet>, endHold: Bool) -> Int32 {
     let had: Int32 = this.Live();
     this.ShowLegs();
+    let wrapperCleared: Bool = this.ClearWrapper(player);
+    if endHold {
+      this.EndHold(null);
+    };
     if this.slideOn {
       this.slideOn = false;
       if IsDefined(this.lastSI) {
@@ -670,8 +837,8 @@ public class CfPose {
     this.rightFoot = null;
     this.Drop(player, this.hand);
     this.hand = null;
-    if ArraySize(this.pending) > 0 {
-      // Tick may not run in the next state (climbing skips it); this makes sure the parked ones go.
+    if ArraySize(this.pending) > 0 || wrapperCleared {
+      // Tick may not run in the next state (climbing skips it); this makes sure the parked ones go, and clears the wrapper again.
       let flush: ref<CfPoseFlush> = new CfPoseFlush();
       flush.game = player.GetGame();
       GameInstance.GetDelaySystem(player.GetGame()).DelayCallback(flush, 0.1);
@@ -685,6 +852,10 @@ public class CfPose {
       ArrayClear(this.pending);
       return;
     };
+    if this.wrapperFlush && !this.wrapperOn {
+      CfWallrunWrapperClearAll(player);
+    };
+    this.wrapperFlush = false;
     for target in this.pending {
       this.Remove(player, target);
     };
@@ -711,6 +882,15 @@ public class CfPose {
     if this.legsHidden && (!running || this.frame - this.lastRunFrame > 2) {
       this.ShowLegs();
       leaked += 1;
+    };
+    if this.wrapperOn && (!running || this.frame - this.lastRunFrame > 2) {
+      if this.ClearWrapper(player) {
+        leaked += 1;
+      };
+    };
+    if this.holdOn && this.frame - this.holdLastFrame > 2 {
+      // No eligible air frame refreshed the hold (the flight ended somewhere Cyberfall does not see): clear it.
+      this.EndHold(null);
     };
     if this.slideOn && !running && this.frame > this.antUntil {
       // An anticipated slide stance that no run followed: clear it (not a leak).

@@ -46,6 +46,10 @@ public class CyberfallSystem extends ScriptableSystem {
       ArrayPush(this.modeRuns, 0);
       ArrayPush(this.modeRuns, 0);
       ArrayPush(this.modeRuns, 0);
+      ArrayPush(this.modeRuns, 0);
+      ArrayPush(this.modeRuns, 0);
+      ArrayPush(this.modeRuns, 0);
+      ArrayPush(this.modeRuns, 0);
       this.sensor = new CfSensorStats();
       this.wall = new CfWall();
       this.wall.Init(CyberfallDefaultK());
@@ -113,6 +117,18 @@ public class CyberfallSystem extends ScriptableSystem {
       if Equals(this.poseSetting, CyberfallPoseSetting.SlidePose) {
         mode = 7;
       };
+      if Equals(this.poseSetting, CyberfallPoseSetting.Clip) {
+        mode = 8;
+      };
+      if Equals(this.poseSetting, CyberfallPoseSetting.ClipLegs) {
+        mode = 9;
+      };
+      if Equals(this.poseSetting, CyberfallPoseSetting.ClipIK) {
+        mode = 10;
+      };
+      if Equals(this.poseSetting, CyberfallPoseSetting.ClipHold) {
+        mode = 11;
+      };
     };
     this.runIndex += 1;
     return mode;
@@ -120,6 +136,9 @@ public class CyberfallSystem extends ScriptableSystem {
 
   // pose_sample lines only for the first 3 runs of each mode, so the log stays small.
   public final func PoseSampling(mode: Int32) -> Bool {
+    if mode < 0 || mode >= ArraySize(this.modeRuns) {
+      return false;
+    };
     this.modeRuns[mode] = this.modeRuns[mode] + 1;
     return this.modeRuns[mode] <= 3;
   }
@@ -127,6 +146,11 @@ public class CyberfallSystem extends ScriptableSystem {
   // Test knob: the gravity of the sink mode, negative m/s2. Read from Cyberfall.sinkGravity, default -3.
   public final func SinkGravity() -> Float {
     return TweakDBInterface.GetFloat(t"Cyberfall.sinkGravity", -3.0);
+  }
+
+  // ClipHold starts holding the slide float at jump entry, before a wall exists.
+  public final func HoldFromJump() -> Bool {
+    return Equals(this.poseSetting, CyberfallPoseSetting.ClipHold);
   }
 
   public final func PoseLabelOn() -> Bool {
@@ -151,6 +175,7 @@ public class CyberfallSystem extends ScriptableSystem {
   // The player's settings. Percentages are fractions here: 1.0 is Titanfall.
   public final func SetSettings(wallEnabled: Bool, needsPerk: Bool, speed: Float, tilt: Float, slideEnabled: Bool, pose: CyberfallPoseSetting) -> Void {
     this.Ensure();
+    let poseChanged: Bool = NotEquals(this.poseSetting, pose);
     this.poseSetting = pose;
     this.wallEnabled = wallEnabled;
     this.needsPerk = needsPerk;
@@ -164,6 +189,9 @@ public class CyberfallSystem extends ScriptableSystem {
     };
     if !wallEnabled {
       this.wall.Reset();
+    };
+    // Wall off, or a new pose mode: release the pose, so a wrapper or held float of the old mode never outlives it.
+    if !wallEnabled || poseChanged {
       this.pose.Release(GetPlayer(this.GetGameInstance()));
     };
     CyberfallLog("settings", "\"wall\":" + (wallEnabled ? "true" : "false") + ",\"needs_perk\":" + (needsPerk ? "true" : "false")
