@@ -44,4 +44,13 @@ run after a launch is often a 0.13 s fluke); restore the saves after every game 
 
 HoverJumpData (briefly tucks, walk returns), Scene.tier 3, playerLocomotion override, IK priority 200 or -1000, a sink
 (-3 and -12 m/s2), foot orientation weight 1, hiding the leg meshes (works, but the player does not want it), palm
-orientation toward the wall (breaks the wrist). Details: docs/pose.md.
+orientation toward the wall (breaks the wrist), a script feature named ikLeftLeg carrying position and pole (E2: the foot did not move, while an IKTargetAddEvent control moved it 0.58 m, so the engine owns that group). Details: docs/pose.md.
+
+## 6. measured (rig, 4 Dec): the pinned skate holds the feet still
+
+`dev/harness/fm-run.lua` + `fm-sum.lua` log each foot slot relative to the hips slot every frame of a run. Skate (E1), after
+the 0.1 s blend-in: left foot (-0.27, +0.30, -0.76) and right foot (+0.05, +0.32, -0.83) from the hips, wandering about
+3 cm; hip-to-foot 0.85 to 0.91 m, so the legs stay near full length. With the pose off the same feet move 0.38 to 0.61 m
+forward and the hip-to-foot distance swings 0.33 to 0.91 m. Feet pinned is therefore a measurement, not a judgement from
+pixels. The knee is not measurable (no knee slot); knee pump and wall contact still rest on frames, and the vision judge
+answered 'cannot tell'.

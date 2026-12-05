@@ -513,7 +513,8 @@ public class CfPose {
     let point: Vector4 = CfHandPoint(p, n, t, f, gap, this.k);
     let shoulder: Vector4 = CfJoint(p, f, !right, this.k.shoulderHalf, this.k.shoulderHeight);
     let reach: Float = Vector4.Distance(shoulder, point);
-    let keep: Bool = handsFree && reach <= this.k.armReach && AbsF(side) >= this.k.sideOff;
+    // Anatomy gate (docs/method.md): a target past 0.90 of the arm length means a nearly locked elbow; drop the hand instead.
+    let keep: Bool = handsFree && reach <= MinF(this.k.armReach, 0.50) && AbsF(side) >= this.k.sideOff;
     let planted: Bool = this.gait.left.justPlanted || this.gait.right.justPlanted;
     if IsDefined(this.hand) && (!keep || NotEquals(right, this.handRight)) {
       this.Drop(player, this.hand);
