@@ -72,3 +72,28 @@ release (Tick backstop included). Judge: no legs visible for the whole run at 68
 noticed at 25 and 45 degrees; pants and shoe snap off at entry and a knee returns about 0.2 s after exit. Hands intact.
 Not tested: weapon drawn, other outfits (other V body: `pma` names are in the filter but untested), vehicles, scenes.
 Graph levers (hover, Scene.tier, playerLocomotion override, IK priority, sink) did not stop the walk cycle.
+
+## 5 Dec: what still animates under the pinned feet (profiler, rig; NOT a visual judgement)
+
+`dev/harness/prof-run.lua` logs, every wallrun frame, the hips height, each foot's world height relative to the hips, and the
+world Z of each foot bone's local X/Y/Z axes. Data: `docs/data/prof-Off.csv`, `prof-Glide.csv` (cols: dt, hips_z, L x.z, L y.z,
+L z.z, R x.z, R y.z, R z.z, Lfoot-hips z, Rfoot-hips z, L x, R x). Run ~1.08 s, 63 frames.
+
+| signal | Off | skate (pinned) |
+|---|---|---|
+| hips height bob | 0.144 m peak-to-peak, 1.8 Hz | 0.144 m, 1.9 Hz (unchanged) |
+| right foot height rel. hips | 0.79 m range, 0.9 Hz | 0.07 m (pinned) |
+| left foot height rel. hips | 0.60 m range | 0.43 m (includes the 0.1 s blend-in) |
+| foot bone axis (X) world Z | range 1.8-1.9, 0.9 Hz | 0.9-1.4, 0.9-1.9 Hz (still cycling) |
+
+Reading: foot POSITION is pinned, foot ROTATION (weightOrientation 0) and the hips bob still follow the walk clip at its own
+cadence (0.9 Hz = 1.8 steps/s). That is a candidate for "the feet still try to walk": the toes and ankles keep cycling, and the
+body bobs at the stride rate. Test of an orientation target through the same event (rig, standing, left foot, asked 60 deg about
+vertical): slot orientation changed from the rest value to a different one while the event was alive and returned to the exact rest
+value on removal (0.144,-0.677,0.480,-0.539), so the engine honours foot orientation. Whether it reached the requested angle was not
+measured, and the earlier judged foot-orientation try (mode E) used the wrong frame (an ankle fold).
+
+Next (needs the machine): measure the foot rotation relative to the shin in the rest pose, so a requested world rotation can be built
+from the measured rest rotation (flat sole on the wall plane) instead of a guessed frame; then re-profile: foot axes should go flat
+(sd near 0) while pinned. Also hold the hips bob (the hips slot cannot be moved from script; the bob may need a camera/body offset
+or the asset route).
