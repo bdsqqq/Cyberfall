@@ -12,7 +12,7 @@ Needs redscript, TweakXL and Mod Settings. Install: copy `mod/r6` into the game 
 - Only starting a run refreshes double jump and air dash.
 - Shooting on a wall needs Dexterity, reloading needs Reload Mania.
 - Landing slides, with Titanfall's decay.
-- Body: on a run V's legs are hidden (the walk cycle can't be stopped from script) and the wall-side hand reaches to the wall. Mod Settings has other pose modes for testing.
+- Body: on a run V's feet are pinned to the wall and the wall-side hand reaches to it. Mod Settings has other pose modes for testing.
 - Mod Settings: wallrunning, requires Air Dash, speed %, camera tilt, momentum slide, body pose. Wallruns and kicks charge stamina costs, so Dark Future applies.
 
 ## Layout

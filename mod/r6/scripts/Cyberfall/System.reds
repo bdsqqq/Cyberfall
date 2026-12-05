@@ -10,7 +10,7 @@ public class CyberfallSystem extends ScriptableSystem {
   public let sensor: ref<CfSensorStats>;
   private let tweaks: ref<CyberfallTweaksStatus>;
   private let pose: ref<CfPose>;
-  public let poseSetting: CyberfallPoseSetting = CyberfallPoseSetting.Hide;
+  public let poseSetting: CyberfallPoseSetting = CyberfallPoseSetting.Glide;
   private let runIndex: Int32;
   private let modeRuns: array<Int32>;
   private let capsLogged: Bool;
@@ -38,6 +38,7 @@ public class CyberfallSystem extends ScriptableSystem {
       this.tweaks = new CyberfallTweaksStatus();
       this.pose = new CfPose();
       this.pose.Init();
+      ArrayPush(this.modeRuns, 0);
       ArrayPush(this.modeRuns, 0);
       ArrayPush(this.modeRuns, 0);
       ArrayPush(this.modeRuns, 0);
@@ -89,7 +90,7 @@ public class CyberfallSystem extends ScriptableSystem {
     let mode: Int32 = 0;
     if Equals(this.poseSetting, CyberfallPoseSetting.Cycle) {
       let block: Int32 = this.runIndex / 6;
-      mode = block - (block / 7) * 7;
+      mode = block - (block / 8) * 8;
     } else {
       if Equals(this.poseSetting, CyberfallPoseSetting.Fall) {
         mode = 1;
@@ -108,6 +109,9 @@ public class CyberfallSystem extends ScriptableSystem {
       };
       if Equals(this.poseSetting, CyberfallPoseSetting.Hide) {
         mode = 6;
+      };
+      if Equals(this.poseSetting, CyberfallPoseSetting.SlidePose) {
+        mode = 7;
       };
     };
     this.runIndex += 1;

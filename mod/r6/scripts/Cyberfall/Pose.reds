@@ -13,6 +13,7 @@ public enum CyberfallPoseSetting {
   Orient = 5,
   Sink = 6,
   Hide = 7,
+  SlidePose = 8,
 }
 
 public class CfIkTarget {
@@ -155,6 +156,9 @@ public class CfPose {
   public let sigOn: Bool;
   // Mode G: V's visible leg meshes (pants and shoe garments, thighs, calves, feet, base body) are switched off for the run.
   public let legsHidden: Bool;
+  // Mode H (7): the graph's own Slide pose (event Slide + float variable slide = 1) under the pinned feet.
+  public let slideOn: Bool;
+  public let lastSI: ref<StateGameScriptInterface>;
   public let legMeshes: array<ref<IComponent>>;
   public let orientOn: Bool = true;
   public let axisT: Vector4;
@@ -361,6 +365,16 @@ public class CfPose {
     if this.mode == 6 && !this.legsHidden {
       this.HideLegs(player);
     };
+    this.lastSI = scriptInterface;
+    if this.mode == 7 && !this.slideOn {
+      this.slideOn = true;
+      if !scriptInterface.PushAnimationEvent(n"Slide") {
+        this.Fail("PushAnimationEvent:Slide");
+      };
+      if !scriptInterface.SetAnimationParameterFloat(n"slide", 1.0) {
+        this.Fail("SetAnimationParameterFloat:slide");
+      };
+    };
     if !this.asserted {
       this.asserted = true;
       if this.mode == 1 {
@@ -382,7 +396,7 @@ public class CfPose {
     this.axisN = n;
     let lt: Vector4 = CfFootTarget(this.gait.left, this.gait.phase, stride, duty, p, n, t, f, gap, true, this.k);
     let rt: Vector4 = CfFootTarget(this.gait.right, this.gait.phase, stride, duty, p, n, t, f, gap, false, this.k);
-    if this.mode == 3 {
+    if this.mode == 3 || this.mode == 7 {
       // Skate: no gait. The wall-side foot leads and sits low, the other trails higher; both fixed relative to V.
       let nearRight: Bool = CfWallSide(n, f) > 0.0;
       let lead: Vector4 = CfWallPoint(p, n, t, gap, CfV(0.22, 0.0, 0.22), this.k.footClear, this.k);
@@ -553,6 +567,12 @@ public class CfPose {
   public final func Release(player: ref<PlayerPuppet>) -> Int32 {
     let had: Int32 = this.Live();
     this.ShowLegs();
+    if this.slideOn {
+      this.slideOn = false;
+      if IsDefined(this.lastSI) {
+        this.lastSI.SetAnimationParameterFloat(n"slide", 0.0);
+      };
+    };
     if this.sigOn && IsDefined(player) {
       this.SendHover(player, 2);
     };
@@ -609,6 +629,13 @@ public class CfPose {
     };
     if this.legsHidden && (!running || this.frame - this.lastRunFrame > 2) {
       this.ShowLegs();
+      leaked += 1;
+    };
+    if this.slideOn && (!running || this.frame - this.lastRunFrame > 2) {
+      this.slideOn = false;
+      if IsDefined(this.lastSI) {
+        this.lastSI.SetAnimationParameterFloat(n"slide", 0.0);
+      };
       leaked += 1;
     };
     if this.Live() > 0 && (!running || this.frame - this.lastRunFrame > 2) {
