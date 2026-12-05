@@ -269,12 +269,29 @@ public class CfPose {
     evt.request.weightPosition = 1.0;
     evt.request.weightOrientation = 0.0;
     if this.mode >= 2 && (Equals(chain, n"ikLeftArm") || Equals(chain, n"ikRightArm")) {
-      // Palm to the wall, built the way vanilla builds its ledge-climb hand frame (ClimbEvents.CreateIKConstraint):
-      // a direction (the wall normal, tilted up 0.3; the judge preferred this over its negation, which cups the palm toward V) and the run direction as the edge. Cyberfall.handFlip flips the side for testing.
-      let toward: Vector4 = TweakDBInterface.GetBool(t"Cyberfall.handFlip", false) ? CfScale(this.axisN, -1.0) : this.axisN;
-      let dir: Vector4 = Vector4.Normalize(new Vector4(toward.X, toward.Y, 0.30, 0.0));
-      evt.SetStaticOrientationTarget(Matrix.ToQuat(Matrix.BuildFromDirectionVector(dir, new Vector4(this.axisT.X, this.axisT.Y, 0.0, 0.0))));
-      evt.request.weightOrientation = 1.0;
+      // Hand orientation, OFF by default (variant 0). Anatomy: a hand on a wall beside V has the forearm pointing at the wall
+      // and the fingers up; a palm facing the wall with the forearm pointing forward needs ~180 degrees of supination (limit ~90),
+      // so the fingers must NOT point along the run. Variants test the four axis assignments of BuildFromDirectionVector.
+      let variant: Int32 = TweakDBInterface.GetInt(t"Cyberfall.handVariant", 0);
+      if variant > 0 {
+        let toWall: Vector4 = CfScale(this.axisN, -1.0);
+        let up: Vector4 = new Vector4(0.0, 0.0, 1.0, 0.0);
+        let dir: Vector4 = toWall;
+        let upv: Vector4 = up;
+        if variant == 2 {
+          dir = this.axisN;
+        };
+        if variant == 3 {
+          dir = up;
+          upv = toWall;
+        };
+        if variant == 4 {
+          dir = up;
+          upv = this.axisN;
+        };
+        evt.SetStaticOrientationTarget(Matrix.ToQuat(Matrix.BuildFromDirectionVector(dir, upv)));
+        evt.request.weightOrientation = 1.0;
+      };
     };
     if (this.mode == 4) && this.orientOn && (Equals(chain, n"ikLeftLeg") || Equals(chain, n"ikRightLeg")) {
       // Sole toward the wall: toes along the run, the foot's up rolled 35 degrees from vertical toward the wall's normal.
