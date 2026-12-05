@@ -1,0 +1,24 @@
+# Cyberfall AirThrusters trap (dev prototype, not shipped). One gated animset per body type on the player's root animated
+# component, base + EP1 entities. Each set holds ONLY thrusters_start / thrusters_loop / thrusters_end (vanilla names, from
+# base\animations\player\{male,female}\body\player_exploration.anims); durations, frame counts, events, motion extraction,
+# float tracks and every arm/hand/spine/head/camera key are vanilla. Legs, leg IK controls and Hips are held at frame 0 of
+# fall_loop (same body type), the `hold` logic of CyberfallWallrunLegs.
+#   cyberfall_thr -> cf_thr_{ma,wa}. The graph's AirThrusters AND HoverJump states both sample these three names, so with
+#   the wrapper on either state shows the held legs. Keep it off outside a Cyberfall run.
+# Priority 127: vanilla player_exploration.anims is 200 (no vars); lower wins (static evidence only, see
+# CyberfallWallrunLegs.archive.xl). Not verified in game.
+animations:
+  - entity:
+      - base\characters\entities\player\player_ma_fpp.ent
+      - ep1\characters\entities\player\player_ma_fpp_ep1.ent
+    component: root
+    set: cyberfall\animations\cf_thr_ma.anims
+    vars: [cyberfall_thr]
+    priority: 127
+  - entity:
+      - base\characters\entities\player\player_wa_fpp.ent
+      - ep1\characters\entities\player\player_wa_fpp_ep1.ent
+    component: root
+    set: cyberfall\animations\cf_thr_wa.anims
+    vars: [cyberfall_thr]
+    priority: 127

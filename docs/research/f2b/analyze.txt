@@ -1,0 +1,32 @@
+### male
+ thrusters_start: anim keys 1299 raw 539 const 173 tracks 4 ctracks 22; anim order by-time False by-bone True; Root const True [(0.0, 0.0, 0.0), (-0.0, -0.0, -0.0, 1.0)]; COG keyed True
+   LeftUpLeg rot key times (frames): [0.0, 0.68, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.33, 10.0, 11.0]... n=27
+ thrusters_loop: anim keys 1386 raw 404 const 173 tracks 4 ctracks 22; anim order by-time False by-bone True; Root const True [(0.0, 0.0, 0.0), (-0.0, -0.0, -0.0, 1.0)]; COG keyed True
+   LeftUpLeg rot key times (frames): [0.0, 1.0, 2.0, 2.48, 3.0, 4.0, 6.0, 7.0, 10.0, 15.0, 19.0, 21.0]... n=57
+ thrusters_end: anim keys 2141 raw 1504 const 173 tracks 4 ctracks 22; anim order by-time False by-bone True; Root const True [(0.0, 0.0, 0.0), (-0.0, -0.0, -0.0, 1.0)]; COG keyed True
+   LeftUpLeg rot key times (frames): [0.0, 1.0, 1.25, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0]... n=48
+  thrusters_start f0 vs fall_loop f0 (max knee/ankle rel. hips): 235 mm
+  jump_sprint    over clip: to thr_start f0 mean  726 max 1148 | to fall_loop f0 mean  664 max 1065 mm
+  jump_0         over clip: to thr_start f0 mean  629 max 1015 | to fall_loop f0 mean  602 max  938 mm
+  jump_loop_0    over clip: to thr_start f0 mean  687 max  708 | to fall_loop f0 mean  727 max  743 mm
+  fpp_sprint_0   over clip: to thr_start f0 mean  612 max  643 | to fall_loop f0 mean  570 max  611 mm
+  arms thrusters_start  LeftHand rel chest x-0.38 y+0.01 z-0.32 range xyz 509/452/222 mm | RightHand rel chest x-0.38 y-0.15 z+0.31 range xyz 419/284/237 mm
+  arms thrusters_loop   LeftHand rel chest x-0.04 y-0.43 z-0.25 range xyz 40/40/27 mm | RightHand rel chest x+0.04 y-0.39 z+0.12 range xyz 113/40/40 mm
+  arms thrusters_end    LeftHand rel chest x-0.03 y-0.46 z-0.25 range xyz 441/466/92 mm | RightHand rel chest x+0.05 y-0.41 z+0.12 range xyz 472/390/374 mm
+  arms fall_loop        LeftHand rel chest x+0.03 y+0.34 z-0.55 range xyz 85/26/9 mm | RightHand rel chest x-0.08 y-0.26 z+0.34 range xyz 18/25/13 mm
+### female
+ thrusters_start: anim keys 1468 raw 599 const 163 tracks 4 ctracks 22; anim order by-time False by-bone True; Root const True [(0.0, 0.0, 0.0), (-0.0, -0.0, -0.0, 1.0)]; COG keyed True
+   LeftUpLeg rot key times (frames): [0.0, 0.68, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.33, 10.0, 11.0]... n=27
+ thrusters_loop: anim keys 1477 raw 462 const 163 tracks 4 ctracks 22; anim order by-time False by-bone True; Root const True [(0.0, 0.0, 0.0), (-0.0, -0.0, -0.0, 1.0)]; COG keyed True
+   LeftUpLeg rot key times (frames): [0.0, 1.0, 2.0, 2.48, 3.0, 4.0, 5.0, 6.0, 7.0, 9.0, 11.0, 14.0]... n=57
+ thrusters_end: anim keys 2182 raw 1539 const 162 tracks 4 ctracks 22; anim order by-time False by-bone True; Root const True [(0.0, 0.0, 0.0), (-0.0, -0.0, -0.0, 1.0)]; COG keyed True
+   LeftUpLeg rot key times (frames): [0.0, 1.0, 1.25, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0]... n=48
+  thrusters_start f0 vs fall_loop f0 (max knee/ankle rel. hips): 245 mm
+  jump_sprint    over clip: to thr_start f0 mean  670 max 1138 | to fall_loop f0 mean  645 max 1042 mm
+  jump_0         over clip: to thr_start f0 mean  575 max 1024 | to fall_loop f0 mean  591 max  913 mm
+  missing jump_loop_0
+  fpp_sprint_0   over clip: to thr_start f0 mean  591 max  822 | to fall_loop f0 mean  582 max  713 mm
+  arms thrusters_start  LeftHand rel chest x-0.35 y+0.02 z-0.30 range xyz 456/431/241 mm | RightHand rel chest x-0.37 y-0.09 z+0.24 range xyz 466/330/227 mm
+  arms thrusters_loop   LeftHand rel chest x+0.02 y-0.40 z-0.18 range xyz 88/42/23 mm | RightHand rel chest x+0.10 y-0.33 z+0.08 range xyz 167/64/40 mm
+  arms thrusters_end    LeftHand rel chest x-0.02 y-0.44 z-0.19 range xyz 518/456/109 mm | RightHand rel chest x+0.06 y-0.38 z+0.08 range xyz 581/431/361 mm
+  arms fall_loop        LeftHand rel chest x+0.02 y+0.34 z-0.55 range xyz 84/27/9 mm | RightHand rel chest x-0.08 y-0.26 z+0.34 range xyz 18/24/13 mm

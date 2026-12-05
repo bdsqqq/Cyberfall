@@ -1,0 +1,28 @@
+### male: leg joints (knee/ankle/toe minus hips pos, model space) max distance
+  thrusters_start f0 -> fall_loop f0: 195 mm
+  thrusters_start(t) -> fall_loop f0 per frame: 195 189 183 171 236 332 402 444 468 479 480 467 482 507 455 316 244 223 217 216 220 223 234 242 253 268
+  incoming jump_sprint  : to thr_start f0 mean  795 max 1205 | to fall_loop f0 mean  773 max 1202 | samples closer to fall_loop f0: 13/21
+  incoming jump_0       : to thr_start f0 mean  732 max 1107 | to fall_loop f0 mean  728 max 1120 | samples closer to fall_loop f0: 8/21
+  incoming fpp_sprint_0 : to thr_start f0 mean  700 max  830 | to fall_loop f0 mean  704 max  869 | samples closer to fall_loop f0: 11/21
+  incoming fall_loop    : to thr_start f0 mean  191 max  197 | to fall_loop f0 mean   14 max   26 | samples closer to fall_loop f0: 21/21
+  hands minus camera bone, model space (x right?, y fwd?, z up), m; first/mid/last sample; + min/max z
+   thrusters_start  Left (-0.41,-0.22,-0.67) (-0.24,-0.00,-0.37) (-0.19,+0.13,-0.35) z[-0.67,-0.25] y[-0.22,+0.13] | Right (+0.24,-0.22,-0.72) (+0.34,-0.05,-0.47) (+0.17,+0.05,-0.25) z[-0.72,-0.25] y[-0.29,+0.06]
+   thrusters_loop   Left (-0.19,+0.13,-0.35) (-0.19,+0.17,-0.35) (-0.19,+0.13,-0.35) z[-0.36,-0.34] y[+0.08,+0.17] | Right (+0.17,+0.05,-0.25) (+0.18,+0.03,-0.36) (+0.17,+0.05,-0.25) z[-0.37,-0.25] y[+0.01,+0.05]
+   thrusters_end    Left (-0.19,+0.13,-0.35) (-0.30,-0.35,-0.64) (-0.26,-0.20,-0.64) z[-0.74,-0.16] y[-0.35,+0.13] | Right (+0.17,+0.05,-0.25) (+0.44,-0.41,-0.62) (+0.28,-0.13,-0.64) z[-0.70,-0.10] y[-0.42,+0.05]
+   fall_loop        Left (-0.60,-0.56,-0.19) (-0.59,-0.56,-0.09) (-0.60,-0.56,-0.19) z[-0.19,-0.08] y[-0.57,-0.56] | Right (+0.30,-0.04,-0.48) (+0.29,-0.02,-0.47) (+0.30,-0.04,-0.48) z[-0.48,-0.47] y[-0.05,-0.01]
+   jump_sprint      Left (-0.14,+0.34,-0.33) (-0.43,-0.05,+0.26) (-0.19,+0.02,-0.69) z[-0.87,+0.30] y[-0.68,+0.41] | Right (+0.34,-0.57,-0.38) (+0.59,-0.27,-0.50) (+0.36,-0.45,-0.73) z[-0.73,-0.01] y[-0.78,+0.31]
+   fpp_sprint_0     Left (-0.13,+0.08,-0.46) (-0.21,-0.52,-0.58) (-0.13,+0.08,-0.46) z[-0.64,-0.31] y[-0.53,+0.17] | Right (+0.19,-0.48,-0.56) (+0.20,+0.13,-0.49) (+0.19,-0.48,-0.56) z[-0.58,-0.33] y[-0.48,+0.14]
+### female: leg joints (knee/ankle/toe minus hips pos, model space) max distance
+  thrusters_start f0 -> fall_loop f0: 233 mm
+  thrusters_start(t) -> fall_loop f0 per frame: 233 208 194 173 221 299 371 415 431 434 428 413 433 451 377 190 158 171 182 191 194 197 207 213 227 247
+  incoming jump_sprint  : to thr_start f0 mean  731 max 1074 | to fall_loop f0 mean  761 max 1176 | samples closer to fall_loop f0: 7/21
+  incoming jump_0       : to thr_start f0 mean  664 max  975 | to fall_loop f0 mean  712 max 1093 | samples closer to fall_loop f0: 6/21
+  incoming fpp_sprint_0 : to thr_start f0 mean  643 max  775 | to fall_loop f0 mean  744 max  893 | samples closer to fall_loop f0: 0/21
+  incoming fall_loop    : to thr_start f0 mean  231 max  239 | to fall_loop f0 mean   14 max   27 | samples closer to fall_loop f0: 21/21
+  hands minus camera bone, model space (x right?, y fwd?, z up), m; first/mid/last sample; + min/max z
+   thrusters_start  Left (-0.39,-0.23,-0.62) (-0.22,-0.01,-0.35) (-0.17,+0.12,-0.31) z[-0.64,-0.22] y[-0.23,+0.12] | Right (+0.16,-0.21,-0.68) (+0.26,-0.03,-0.44) (+0.09,+0.06,-0.21) z[-0.68,-0.21] y[-0.28,+0.06]
+   thrusters_loop   Left (-0.17,+0.12,-0.31) (-0.17,+0.15,-0.32) (-0.17,+0.12,-0.31) z[-0.33,-0.31] y[+0.07,+0.15] | Right (+0.09,+0.06,-0.21) (+0.09,+0.04,-0.32) (+0.09,+0.06,-0.21) z[-0.33,-0.21] y[+0.01,+0.06]
+   thrusters_end    Left (-0.17,+0.12,-0.31) (-0.29,-0.34,-0.63) (-0.29,-0.13,-0.71) z[-0.75,-0.13] y[-0.34,+0.12] | Right (+0.09,+0.06,-0.21) (+0.37,-0.41,-0.61) (+0.24,-0.15,-0.72) z[-0.74,-0.07] y[-0.42,+0.06]
+   fall_loop        Left (-0.60,-0.56,-0.19) (-0.59,-0.56,-0.09) (-0.60,-0.56,-0.19) z[-0.19,-0.08] y[-0.57,-0.56] | Right (+0.30,-0.04,-0.48) (+0.29,-0.02,-0.47) (+0.30,-0.04,-0.48) z[-0.48,-0.47] y[-0.05,-0.01]
+   jump_sprint      Left (-0.14,+0.34,-0.33) (-0.43,-0.05,+0.27) (-0.19,+0.02,-0.69) z[-0.87,+0.30] y[-0.68,+0.41] | Right (+0.34,-0.57,-0.38) (+0.59,-0.26,-0.50) (+0.36,-0.45,-0.73) z[-0.73,-0.02] y[-0.77,+0.31]
+   fpp_sprint_0     Left (-0.30,-0.01,-0.55) (-0.21,-0.05,-0.55) (-0.30,-0.01,-0.55) z[-0.64,-0.31] y[-0.44,+0.15] | Right (+0.26,-0.19,-0.60) (+0.32,-0.19,-0.62) (+0.26,-0.19,-0.60) z[-0.62,-0.31] y[-0.40,+0.14]

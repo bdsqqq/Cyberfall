@@ -1,0 +1,14 @@
+
+## cf_thr_ma: 3 clips ['thrusters_start', 'thrusters_loop', 'thrusters_end']
+  clip                dur  frm meta  untouched | model dev vs vanilla mm/deg: arms hands arm_ik spine head camera | held motion mm/deg: legs legIK hips | entry t=0: legs vs vanilla, vs held (mm)
+  thrusters_start   0.833   26   ok   bytes-eq | 0.37/0.05 0.38/0.05 0.52/0.05 0.21/0.05 0.44/0.05 0.00/0.00 | 110.7/0.00 110.7/0.00 110.7/0.00 | 195, 0
+  thrusters_loop    3.033   92   ok   bytes-eq | 0.02/0.00 0.03/0.00 0.04/0.00 0.01/0.00 0.03/0.00 0.00/0.00 | 15.0/0.00 26.9/0.00 15.0/0.00 | 268, 0
+  thrusters_end     1.533   47   ok   bytes-eq | 0.04/0.00 0.03/0.00 0.04/0.00 0.03/0.00 0.05/0.00 0.00/0.00 | 77.6/0.00 77.6/0.00 77.6/0.00 | 292, 0
+
+## cf_thr_wa: 3 clips ['thrusters_start', 'thrusters_loop', 'thrusters_end']
+  clip                dur  frm meta  untouched | model dev vs vanilla mm/deg: arms hands arm_ik spine head camera | held motion mm/deg: legs legIK hips | entry t=0: legs vs vanilla, vs held (mm)
+  thrusters_start   0.833   26   ok   bytes-eq | 0.40/0.06 0.31/0.06 0.71/0.06 0.20/0.06 0.44/0.06 0.00/0.00 | 110.7/0.00 110.7/0.00 110.7/0.00 | 233, 0
+  thrusters_loop    3.033   92   ok   bytes-eq | 0.02/0.00 0.03/0.00 0.03/0.00 0.01/0.00 0.03/0.00 0.00/0.00 | 20.0/0.00 26.9/0.00 20.0/0.00 | 247, 0
+  thrusters_end     1.533   47   ok   bytes-eq | 0.03/0.00 0.04/0.00 0.04/0.00 0.01/0.00 0.04/0.00 0.00/0.00 | 77.6/0.00 77.6/0.00 77.6/0.00 | 245, 0
+
+FAILURES 0

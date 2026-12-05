@@ -1,0 +1,134 @@
+// Cyberfall AirThrusters-trap helpers. DEV SNIPPET, NOT IN THE REPO. Copy into r6/scripts/Cyberfall/ (e.g. Thruster.reds)
+// only for the f1 H1 experiments; nothing in the mod calls it yet. Compiles against vanilla 2.x declarations used below
+// (decompile /tmp/mods-build-wGhUap/decomp/vanilla.reds, "V:"), but has NOT been compiled or run.
+//
+// What it drives (graph data, player_locomotion.animgraph, LS = derived/graph/player_locomotion.statemachines.txt):
+//   enter : ANY -> AirThrusters if IntEdgeToFeature AirThrusterData.state -> 1  (LS:7, 0 s, prio 0)
+//           an EDGE: the value must change to 1, so 0 is written first (and on every exit) to re-arm it.
+//   leave : AirThrusters -> Ground only on event StandEnter (LS:79-80, 0.20 s). state -> 0 or event Fall only moves the
+//           INNER machine to Thrusters Recovery (thrusters_end, not looped, no exits; LS:416-424), it does NOT leave.
+//   any-state events that also leave: Jump, DoubleJump, ChargeJump (prio 100), StatusEffect.state->1, Death, Swimming,
+//           HoverJump, Ladder, Dodge, GroundSlam, AirHover, tpp_securitycam (LS:2-14).
+// Vanilla's own writer is AirThrustersEvents (V:556296-556356): OnEnter sends state 1 via
+//   scriptInterface.SetAnimationParameterFeature(n"AirThrusterData", f), OnExit sends 0 the same way. The graph exit is
+//   vanilla's StandEvents.OnEnter -> scriptInterface.PushAnimationEvent(n"StandEnter") (V:551633) on touchdown.
+//
+// Two dispatch paths, both vanilla:
+//   (a) from a PSM transition (have a StateGameScriptInterface): si.SetAnimationParameterFeature / si.PushAnimationEvent
+//       (native, V:236663/236665). This is what vanilla uses; prefer it inside the Cyberfall wallrun hooks.
+//   (b) from anywhere with a player (CET, DelaySystem): AnimationControllerComponent.ApplyFeature / PushEvent
+//       (queued entity events, V:57605 / V:57636). Same path as dev/harness/feat.sh and ev.sh.
+// The helpers below use (b) so they can be called from CET as Game.CfThrusterEnter(Game.GetPlayer()); the Si variants
+// use (a).
+
+public func CfThrWrapper(player: ref<PlayerPuppet>, on: Bool) -> Void {
+  if !IsDefined(player) {
+    return;
+  };
+  // Same event as CfWallrunWrapperSet (Pose.reds) and vanilla SetAnimWrapperWeight (V:57722). Gates
+  // CyberfallThrusterLegs.archive.xl: cf_thr_{ma,wa}.anims replace thrusters_start/loop/end while set.
+  let evt: ref<AnimWrapperWeightSetter> = new AnimWrapperWeightSetter();
+  evt.key = n"cyberfall_thr";
+  evt.value = on ? 1.0 : 0.0;
+  player.QueueEvent(evt);
+}
+
+public func CfThrState(player: ref<PlayerPuppet>, state: Int32) -> Void {
+  if !IsDefined(player) {
+    return;
+  };
+  let f: ref<AnimFeature_AirThrusterData> = new AnimFeature_AirThrusterData();
+  f.state = state;
+  AnimationControllerComponent.ApplyFeature(player, n"AirThrusterData", f);
+}
+
+// Enter: wrapper on, then the 0 -> 1 edge. withWrapper=false gives E1a's vanilla-clip control (stock thruster legs).
+// Writing 0 and 1 in the same frame may collapse into a single value before the graph samples it (queued events,
+// last write wins is a guess); if E1a shows no entry, call CfThrState(p, 0) one frame earlier (CET: two lua.sh calls).
+public func CfThrusterEnterOpt(player: ref<PlayerPuppet>, withWrapper: Bool) -> Void {
+  if withWrapper {
+    CfThrWrapper(player, true);
+  };
+  CfThrState(player, 0);
+  CfThrState(player, 1);
+}
+
+public func CfThrusterEnter(player: ref<PlayerPuppet>) -> Void {
+  CfThrusterEnterOpt(player, true);
+}
+
+// Exit: StandEnter is the ONLY non-any-state exit (0.20 s blend to Ground). Then state 0 (re-arms the edge and stops
+// a later Fall/edge from parking the inner machine in thrusters_end), then wrapper off.
+// The wrapper is cleared in the same frame; the 0.20 s Ground blend may sample vanilla thrusters_* for its outgoing half
+// (inertialization on animset swap is on these nodes). If that shows a leg flick, clear the wrapper ~0.25 s later
+// (DelaySystem) instead.
+// airborne=true: also push Fall and StraightToFall so Ground -> Jump -> inner `fall` (LS:19 needs event Fall with no
+// locomotion wrapper set; LS:245 Jump entry -> fall on StraightToFall). Vanilla would otherwise only re-enter Jump
+// from Ground on verticalSpeed < -5 with inAirState (LS:23). Same-frame ordering with StandEnter is unverified; the f1
+// plan pushes them on the NEXT frame (see CfThrExitFall below).
+public func CfThrusterExitOpt(player: ref<PlayerPuppet>, airborne: Bool) -> Void {
+  if !IsDefined(player) {
+    return;
+  };
+  AnimationControllerComponent.PushEvent(player, n"StandEnter");
+  CfThrState(player, 0);
+  CfThrWrapper(player, false);
+  if airborne {
+    let cb: ref<CfThrExitFall> = new CfThrExitFall();
+    cb.player = player;
+    GameInstance.GetDelaySystem(player.GetGame()).DelayCallbackNextFrame(cb);
+  };
+}
+
+public func CfThrusterExit(player: ref<PlayerPuppet>) -> Void {
+  CfThrusterExitOpt(player, false);
+}
+
+public class CfThrExitFall extends DelayCallback {
+  public let player: wref<PlayerPuppet>;
+
+  public func Call() -> Void {
+    let p: ref<PlayerPuppet> = this.player;
+    if IsDefined(p) {
+      AnimationControllerComponent.PushEvent(p, n"Fall");
+      AnimationControllerComponent.PushEvent(p, n"StraightToFall");
+    };
+  }
+}
+
+// PSM-side variants for the Cyberfall wallrun hooks (Wallrun.reds has `scriptInterface` in CyberfallWallUpdate and the
+// LocomotionAirEvents wraps). Synchronous native calls, the path vanilla uses.
+public func CfThrusterEnterSi(si: ref<StateGameScriptInterface>) -> Void {
+  let player: ref<PlayerPuppet> = si.executionOwner as PlayerPuppet;
+  CfThrWrapper(player, true);
+  let f0: ref<AnimFeature_AirThrusterData> = new AnimFeature_AirThrusterData();
+  f0.state = 0;
+  si.SetAnimationParameterFeature(n"AirThrusterData", f0);
+  let f1: ref<AnimFeature_AirThrusterData> = new AnimFeature_AirThrusterData();
+  f1.state = 1;
+  si.SetAnimationParameterFeature(n"AirThrusterData", f1);
+}
+
+public func CfThrusterExitSi(si: ref<StateGameScriptInterface>, airborne: Bool) -> Void {
+  let player: ref<PlayerPuppet> = si.executionOwner as PlayerPuppet;
+  si.PushAnimationEvent(n"StandEnter");
+  let f0: ref<AnimFeature_AirThrusterData> = new AnimFeature_AirThrusterData();
+  f0.state = 0;
+  si.SetAnimationParameterFeature(n"AirThrusterData", f0);
+  CfThrWrapper(player, false);
+  if airborne && IsDefined(player) {
+    let cb: ref<CfThrExitFall> = new CfThrExitFall();
+    cb.player = player;
+    GameInstance.GetDelaySystem(player.GetGame()).DelayCallbackNextFrame(cb);
+  };
+}
+
+// CET (needs this file compiled; global funcs are reachable as Game.<name>):
+//   Game.CfThrusterEnter(Game.GetPlayer())                 -- E1a with held legs
+//   Game.CfThrusterEnterOpt(Game.GetPlayer(), false)       -- E1a control: stock thruster clips
+//   Game.CfThrusterExit(Game.GetPlayer())                  -- StandEnter + state 0 + wrapper off
+//   Game.CfThrWrapper(Game.GetPlayer(), false)             -- panic: wrapper off only
+// Without compiling anything (harness, no wrapper control except by this file):
+//   ./feat.sh AnimFeature_AirThrusterData state 0 AirThrusterData; ./feat.sh AnimFeature_AirThrusterData state 1 AirThrusterData
+//   ./ev.sh StandEnter
+//   ./lua.sh "local e=NewObject('AnimWrapperWeightSetter'); e.key=CName.new('cyberfall_thr'); e.value=1.0; Game.GetPlayer():QueueEvent(e); return 'thr on'"
