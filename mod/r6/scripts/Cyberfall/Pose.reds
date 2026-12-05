@@ -507,7 +507,9 @@ public class CfPose {
     };
     return StrBeginsWith(name, "l1_") || StrBeginsWith(name, "s1_") || Equals(name, "thighs") || Equals(name, "calves")
         || Equals(name, "feet") || Equals(name, "t0_000_pwa_base__full") || Equals(name, "t0_000_pwa_base__full_seamfix")
-        || Equals(name, "t0_000_pma_base__full") || Equals(name, "t0_000_pma_base__full_seamfix");
+        || Equals(name, "t0_000_pma_base__full") || Equals(name, "t0_000_pma_base__full_seamfix")
+        || StrBeginsWith(name, "t0_000_pwa_fpp__torso") || StrBeginsWith(name, "t0_000_pma_fpp__torso");
+  // The first-person torso garment also draws the legs (found by bisecting the player's meshes on the rig).
   }
 
   public final func HideLegs(player: ref<PlayerPuppet>) -> Void {
