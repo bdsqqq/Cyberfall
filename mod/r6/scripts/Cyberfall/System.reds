@@ -44,6 +44,7 @@ public class CyberfallSystem extends ScriptableSystem {
       ArrayPush(this.modeRuns, 0);
       ArrayPush(this.modeRuns, 0);
       ArrayPush(this.modeRuns, 0);
+      ArrayPush(this.modeRuns, 0);
       this.sensor = new CfSensorStats();
       this.wall = new CfWall();
       this.wall.Init(CyberfallDefaultK());
@@ -88,7 +89,7 @@ public class CyberfallSystem extends ScriptableSystem {
     let mode: Int32 = 0;
     if Equals(this.poseSetting, CyberfallPoseSetting.Cycle) {
       let block: Int32 = this.runIndex / 6;
-      mode = block - (block / 6) * 6;
+      mode = block - (block / 7) * 7;
     } else {
       if Equals(this.poseSetting, CyberfallPoseSetting.Fall) {
         mode = 1;
@@ -104,6 +105,9 @@ public class CyberfallSystem extends ScriptableSystem {
       };
       if Equals(this.poseSetting, CyberfallPoseSetting.Sink) {
         mode = 5;
+      };
+      if Equals(this.poseSetting, CyberfallPoseSetting.Hide) {
+        mode = 6;
       };
     };
     this.runIndex += 1;

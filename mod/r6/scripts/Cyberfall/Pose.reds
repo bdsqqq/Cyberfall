@@ -12,6 +12,7 @@ public enum CyberfallPoseSetting {
   Glide = 4,
   Orient = 5,
   Sink = 6,
+  Hide = 7,
 }
 
 public class CfIkTarget {
@@ -148,6 +149,9 @@ public class CfPose {
   public let asserted: Bool;
   // True while the hover feature (HoverJumpData.state 1) is on for the graph; Release sends state 2, which exits it.
   public let sigOn: Bool;
+  // Mode G: V's visible leg meshes (pants and shoe garments, thighs, calves, feet, base body) are switched off for the run.
+  public let legsHidden: Bool;
+  public let legMeshes: array<ref<IComponent>>;
   public let orientOn: Bool = true;
   public let axisT: Vector4;
   public let axisN: Vector4;
@@ -350,13 +354,16 @@ public class CfPose {
     if this.mode == 0 || this.runTime < this.k.engageDelay {
       return;
     };
+    if this.mode == 6 && !this.legsHidden {
+      this.HideLegs(player);
+    };
     if !this.asserted {
       this.asserted = true;
       if this.mode == 1 {
         this.SendHover(player, 1);
       };
     };
-    if this.mode == 1 {
+    if this.mode == 1 || this.mode == 6 {
       return;
     };
     let stride: Float = CfStride(along, this.k);
@@ -494,9 +501,47 @@ public class CfPose {
     CyberfallLog("pose_kick", "\"ok\":" + (scriptInterface.PushAnimationEvent(n"DoubleJump") ? "true" : "false") + ",\"mode\":" + IntToString(this.mode));
   }
 
+  private final func IsLegMesh(name: String) -> Bool {
+    if StrFindFirst(name, "shadow") >= 0 {
+      return false;
+    };
+    return StrBeginsWith(name, "l1_") || StrBeginsWith(name, "s1_") || Equals(name, "thighs") || Equals(name, "calves")
+        || Equals(name, "feet") || Equals(name, "t0_000_pwa_base__full") || Equals(name, "t0_000_pwa_base__full_seamfix")
+        || Equals(name, "t0_000_pma_base__full") || Equals(name, "t0_000_pma_base__full_seamfix");
+  }
+
+  public final func HideLegs(player: ref<PlayerPuppet>) -> Void {
+    if this.legsHidden || !IsDefined(player) {
+      return;
+    };
+    ArrayClear(this.legMeshes);
+    let comps: array<ref<IComponent>> = player.GetComponents();
+    for comp in comps {
+      if this.IsLegMesh(NameToString(comp.GetName())) && comp.IsEnabled() {
+        comp.Toggle(false);
+        ArrayPush(this.legMeshes, comp);
+      };
+    };
+    this.legsHidden = true;
+  }
+
+  public final func ShowLegs() -> Void {
+    if !this.legsHidden {
+      return;
+    };
+    for comp in this.legMeshes {
+      if IsDefined(comp) {
+        comp.Toggle(true);
+      };
+    };
+    ArrayClear(this.legMeshes);
+    this.legsHidden = false;
+  }
+
   // Take every target off. Safe to call at any time, from any state.
   public final func Release(player: ref<PlayerPuppet>) -> Int32 {
     let had: Int32 = this.Live();
+    this.ShowLegs();
     if this.sigOn && IsDefined(player) {
       this.SendHover(player, 2);
     };
@@ -549,6 +594,10 @@ public class CfPose {
     this.pending = keep;
     if this.sigOn && (!running || this.frame - this.lastRunFrame > 2) {
       this.SendHover(player, 2);
+      leaked += 1;
+    };
+    if this.legsHidden && (!running || this.frame - this.lastRunFrame > 2) {
+      this.ShowLegs();
       leaked += 1;
     };
     if this.Live() > 0 && (!running || this.frame - this.lastRunFrame > 2) {
