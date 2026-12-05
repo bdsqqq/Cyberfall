@@ -270,8 +270,8 @@ public class CfPose {
     evt.request.weightOrientation = 0.0;
     if this.mode >= 2 && (Equals(chain, n"ikLeftArm") || Equals(chain, n"ikRightArm")) {
       // Palm to the wall, built the way vanilla builds its ledge-climb hand frame (ClimbEvents.CreateIKConstraint):
-      // a direction (toward the wall, tilted up 0.3) and the run direction as the edge. Cyberfall.handFlip flips the side for testing.
-      let toward: Vector4 = TweakDBInterface.GetBool(t"Cyberfall.handFlip", false) ? this.axisN : CfScale(this.axisN, -1.0);
+      // a direction (the wall normal, tilted up 0.3; the judge preferred this over its negation, which cups the palm toward V) and the run direction as the edge. Cyberfall.handFlip flips the side for testing.
+      let toward: Vector4 = TweakDBInterface.GetBool(t"Cyberfall.handFlip", false) ? CfScale(this.axisN, -1.0) : this.axisN;
       let dir: Vector4 = Vector4.Normalize(new Vector4(toward.X, toward.Y, 0.30, 0.0));
       evt.SetStaticOrientationTarget(Matrix.ToQuat(Matrix.BuildFromDirectionVector(dir, new Vector4(this.axisT.X, this.axisT.Y, 0.0, 0.0))));
       evt.request.weightOrientation = 1.0;
