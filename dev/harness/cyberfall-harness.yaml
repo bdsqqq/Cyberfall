@@ -3,3 +3,4 @@
 Cyberfall.liveLog: true
 Cyberfall.sinkGravity: -3.0
 Cyberfall.forceHands: true
+Cyberfall.handFlip: false

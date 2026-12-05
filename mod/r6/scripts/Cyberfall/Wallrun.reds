@@ -204,6 +204,9 @@ private final func CyberfallWallUpdate(timeDelta: Float, stateContext: ref<State
     stateContext.SetPermanentIntParameter(n"currentNumberOfAirDodges", 0, true);
     stateContext.SetPermanentBoolParameter(n"disableAirDash", false, true);
   };
+  if !running && !wasRunning && Equals(sys.poseSetting, CyberfallPoseSetting.SlidePose) {
+    sys.Pose().Anticipate(scriptInterface, wall.reading.has, wall.reading.distance);
+  };
   if !running && !wasRunning && wall.Ended() != 1 {
     wall.AdvanceAir(timeDelta);
     this.CyberfallApplyCameraRoll(scriptInterface, timeDelta);

@@ -158,6 +158,7 @@ public class CfPose {
   public let legsHidden: Bool;
   // Mode H (7): the graph's own Slide pose (event Slide + float variable slide = 1) under the pinned feet.
   public let slideOn: Bool;
+  public let antUntil: Int32;
   public let lastSI: ref<StateGameScriptInterface>;
   public let legMeshes: array<ref<IComponent>>;
   public let orientOn: Bool = true;
@@ -267,6 +268,14 @@ public class CfPose {
     };
     evt.request.weightPosition = 1.0;
     evt.request.weightOrientation = 0.0;
+    if this.mode >= 2 && (Equals(chain, n"ikLeftArm") || Equals(chain, n"ikRightArm")) {
+      // Palm to the wall, built the way vanilla builds its ledge-climb hand frame (ClimbEvents.CreateIKConstraint):
+      // a direction (toward the wall, tilted up 0.3) and the run direction as the edge. Cyberfall.handFlip flips the side for testing.
+      let toward: Vector4 = TweakDBInterface.GetBool(t"Cyberfall.handFlip", false) ? this.axisN : CfScale(this.axisN, -1.0);
+      let dir: Vector4 = Vector4.Normalize(new Vector4(toward.X, toward.Y, 0.30, 0.0));
+      evt.SetStaticOrientationTarget(Matrix.ToQuat(Matrix.BuildFromDirectionVector(dir, new Vector4(this.axisT.X, this.axisT.Y, 0.0, 0.0))));
+      evt.request.weightOrientation = 1.0;
+    };
     if (this.mode == 4) && this.orientOn && (Equals(chain, n"ikLeftLeg") || Equals(chain, n"ikRightLeg")) {
       // Sole toward the wall: toes along the run, the foot's up rolled 35 degrees from vertical toward the wall's normal.
       evt.SetStaticOrientationTarget(Quaternion.BuildFromDirectionVector(new Vector4(this.axisT.X, this.axisT.Y, 0.0, 0.0), new Vector4(this.axisN.X * 0.5736, this.axisN.Y * 0.5736, 0.8192, 0.0)));
@@ -366,6 +375,7 @@ public class CfPose {
       this.HideLegs(player);
     };
     this.lastSI = scriptInterface;
+    this.antUntil = this.frame + 30;
     if this.mode == 7 && !this.slideOn {
       this.slideOn = true;
       if !scriptInterface.PushAnimationEvent(n"Slide") {
@@ -384,6 +394,8 @@ public class CfPose {
     if this.mode == 1 {
       return;
     };
+    this.axisT = t;
+    this.axisN = n;
     if this.mode == 6 {
       // Hide mode keeps the wall hand (the player's favourite part): no feet, only the arm target.
       this.HandFrame(player, p, n, t, f, gap, handsFree);
@@ -563,6 +575,22 @@ public class CfPose {
     this.legsHidden = false;
   }
 
+  // Mode H: start the slide stance while V is still approaching a wall (a wall within 1.2 m ahead or beside), so its
+  // start clip is over by the time the run begins. Cleared by Release, or by Tick when no wall shows up for 0.5 s.
+  public final func Anticipate(scriptInterface: ref<StateGameScriptInterface>, hasWall: Bool, distance: Float) -> Void {
+    if !hasWall || distance > 1.2 || this.slideOn {
+      if this.slideOn && hasWall && distance <= 1.2 {
+        this.antUntil = this.frame + 30;
+      };
+      return;
+    };
+    this.lastSI = scriptInterface;
+    this.slideOn = true;
+    this.antUntil = this.frame + 30;
+    scriptInterface.PushAnimationEvent(n"Slide");
+    scriptInterface.SetAnimationParameterFloat(n"slide", 1.0);
+  }
+
   // Take every target off. Safe to call at any time, from any state.
   public final func Release(player: ref<PlayerPuppet>) -> Int32 {
     let had: Int32 = this.Live();
@@ -631,12 +659,12 @@ public class CfPose {
       this.ShowLegs();
       leaked += 1;
     };
-    if this.slideOn && (!running || this.frame - this.lastRunFrame > 2) {
+    if this.slideOn && !running && this.frame > this.antUntil {
+      // An anticipated slide stance that no run followed: clear it (not a leak).
       this.slideOn = false;
       if IsDefined(this.lastSI) {
         this.lastSI.SetAnimationParameterFloat(n"slide", 0.0);
       };
-      leaked += 1;
     };
     if this.Live() > 0 && (!running || this.frame - this.lastRunFrame > 2) {
       leaked = this.Release(player);

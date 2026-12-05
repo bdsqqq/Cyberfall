@@ -53,7 +53,7 @@ public func CfDefaultPoseK() -> ref<CfPoseK> {
   k.swingRise = 0.12;
   k.handFwd = 0.40;
   k.handHeight = 1.35;
-  k.palmClear = 0.04;
+  k.palmClear = 0.0;
   k.engageDelay = 0.10;
   k.sideOn = 0.40;
   k.sideOff = 0.25;
