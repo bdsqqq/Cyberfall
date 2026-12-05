@@ -3,6 +3,32 @@
 // CfPose is owned by CyberfallSystem. Rule: targets exist only while CfWall is running; every other
 // frame of any locomotion state calls Tick, which removes whatever is left.
 
+// A named point of the player's body: slot `slot` of the slot component named `comp` ("slots": hips, left_foot, right_foot,
+// camera; "ItemAttachmentSlots": Spine3, LeftArm, RightArm, LeftHand, RightHand, Head). The player has no
+// "Item_Attachment_Slot" component, which is what GetSlotComponent() looks for, so v1's lookups never resolved.
+public func CfBodySlot(player: ref<PlayerPuppet>, comp: CName, slot: CName, out pos: Vector4) -> Bool {
+  let wt: WorldTransform;
+  let c: ref<SlotComponent> = player.FindComponentByName(comp) as SlotComponent;
+  if !IsDefined(c) || !c.GetSlotTransform(slot, wt) {
+    return false;
+  };
+  pos = WorldPosition.ToVector4(WorldTransform.GetWorldPosition(wt));
+  return true;
+}
+
+// Skate foot (anatomy-checked, Fable's pivot 2 E1). `hip` is this leg's own hip joint. The leg is held at 0.99 of its length
+// (about 16 degrees of knee flexion: never locked, never hyperextended, and the solver's knee wander is small when the leg
+// is nearly straight). Wall-side foot: abduction capped at 40 degrees. Far foot: adduction capped at 25 degrees, so it
+// hangs under the body instead of reaching across to the wall.
+public func CfSkateFoot(hip: Vector4, n: Vector4, t: Vector4, wallSide: Bool, wallOut: Float, leg: Float) -> Vector4 {
+  let d: Float = 0.99 * leg;
+  let along: Float = wallSide ? 0.20 : -0.15;
+  let lateralMax: Float = wallSide ? 0.64 * d : 0.42 * d;
+  let lateral: Float = MinF(wallOut, lateralMax);
+  let drop: Float = SqrtF(MaxF(d * d - lateral * lateral - along * along, 0.01));
+  return CfV(hip.X - n.X * lateral + t.X * along, hip.Y - n.Y * lateral + t.Y * along, hip.Z - drop);
+}
+
 // Which pose the player asked for in Mod Settings. Cycle is the test mode: blocks of 6 runs, A B C D.
 public enum CyberfallPoseSetting {
   Cycle = 0,
@@ -428,10 +454,19 @@ public class CfPose {
     if this.mode == 3 || this.mode == 7 {
       // Skate: no gait. The wall-side foot leads and sits low, the other trails higher; both fixed relative to V.
       let nearRight: Bool = CfWallSide(n, f) > 0.0;
-      let lead: Vector4 = CfWallPoint(p, n, t, gap, CfV(0.22, 0.0, 0.22), this.k.footClear, this.k);
-      let trail: Vector4 = CfWallPoint(p, n, t, gap, CfV(-0.28, 0.0, 0.34), this.k.footClear, this.k);
-      lt = CfClampReach(CfJoint(p, f, true, this.k.hipHalf, this.k.hipHeight), nearRight ? trail : lead, this.k.legReach);
-      rt = CfClampReach(CfJoint(p, f, false, this.k.hipHalf, this.k.hipHeight), nearRight ? lead : trail, this.k.legReach);
+      let hipsAt: Vector4;
+      if !CfBodySlot(player, n"slots", n"hips", hipsAt) {
+        hipsAt = CfJoint(p, f, true, 0.0, this.k.hipHeight);
+      };
+      let rgt: Vector4 = CfBodyRight(f);
+      let hipL: Vector4 = CfV(hipsAt.X - rgt.X * this.k.hipHalf, hipsAt.Y - rgt.Y * this.k.hipHalf, hipsAt.Z);
+      let hipR: Vector4 = CfV(hipsAt.X + rgt.X * this.k.hipHalf, hipsAt.Y + rgt.Y * this.k.hipHalf, hipsAt.Z);
+      let planeOffset: Float = this.k.capsuleRadius + gap - this.k.footClear;
+      // Distance from each hip joint to the foot's wall plane, along the wall normal (the hip sits off V's origin).
+      let wallOutL: Float = MaxF(planeOffset + CfDot(CfSub(hipL, p), n), 0.0);
+      let wallOutR: Float = MaxF(planeOffset + CfDot(CfSub(hipR, p), n), 0.0);
+      lt = CfSkateFoot(hipL, n, t, !nearRight, wallOutL, 0.90);
+      rt = CfSkateFoot(hipR, n, t, nearRight, wallOutR, 0.90);
     };
     if this.gait.left.justPlanted || this.gait.right.justPlanted {
       this.gait.steps += 1;
