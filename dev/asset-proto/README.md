@@ -52,3 +52,10 @@ evt.value = 0.0                                                                 
 The runtime has to show: priority ordering, when an in-flight Ground clip re-resolves after a wrapper change, whether the
 graph is actually in Ground during a run (a Jump/fall run would need `fall_loop`/`jump_loop_*` replaced too), how the Maya rig and leg IK treat the
 held IK controls, and fractional wrapper weights. Additive camera bob (`head_bobbing.anims`) is separate and unchanged.
+
+## priority direction (5 Dec update)
+
+ArchiveXL passes `priority` straight into `animAnimSetupEntry.priority` and pushes the entry onto `animations.gameplay`
+(`src/App/Extensions/Animation/Extension.cpp`, `OnInitializeAnimations`); it does not interpret it. UTPP's author reports the
+priority-199 security-cam set winning over the 200 locomotion set in game, and vanilla's own wrapper-gated variants sit at 128
+under the 200 base, so lower wins and 127 is right. Evidence is a third party's observation (an AI-assisted repo), not ours.
