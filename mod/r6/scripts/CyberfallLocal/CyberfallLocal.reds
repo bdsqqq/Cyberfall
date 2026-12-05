@@ -46,7 +46,7 @@ public class CyberfallLocalSettings extends ScriptableSystem {
   @runtimeProperty("ModSettings.category", "Wallrunning")
   @runtimeProperty("ModSettings.category.order", "1")
   @runtimeProperty("ModSettings.displayName", "Body pose")
-  @runtimeProperty("ModSettings.description", "What V's legs and hand do on a wall. D keeps both feet planted on the wall (default). G hides the legs. The Clip modes need the dev asset-proto archive (dev/asset-proto). Cycle swaps pose every few runs and names it on screen, for testing.")
+  @runtimeProperty("ModSettings.description", "What V's legs and hand do on a wall. D keeps both feet planted on the wall (default). G hides the legs. The Clip modes need the dev asset-proto archive (dev/asset-proto), Thruster the dev thruster archive (dev/asset-proto-thr). Cycle swaps pose every few runs and names it on screen, for testing.")
   @runtimeProperty("ModSettings.displayValues.Cycle", "Cycle (test)")
   @runtimeProperty("ModSettings.displayValues.Off", "A: off")
   @runtimeProperty("ModSettings.displayValues.Fall", "B: hover pose")
@@ -60,6 +60,7 @@ public class CyberfallLocalSettings extends ScriptableSystem {
   @runtimeProperty("ModSettings.displayValues.ClipLegs", "Clip legs only (wrapper)")
   @runtimeProperty("ModSettings.displayValues.ClipIK", "Clip + skate feet (wrapper)")
   @runtimeProperty("ModSettings.displayValues.ClipHold", "Clip hold: slide float from jump")
+  @runtimeProperty("ModSettings.displayValues.Thruster", "Thruster trap (dev, wrapper)")
   public let poseMode: CyberfallPoseSetting = CyberfallPoseSetting.Glide;
 
   @runtimeProperty("ModSettings.mod", "Cyberfall")

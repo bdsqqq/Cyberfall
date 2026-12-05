@@ -15,7 +15,7 @@
 #   2 on a preflight or harness failure.
 HERE=$(cd "$(dirname "$0")" && pwd)
 RIG=${CF_RIG:-/tmp/cf-harness}
-NAMES="Cycle Off Fall Step Glide Orient Sink Hide SlidePose Clip ClipLegs ClipIK ClipHold"
+NAMES="Cycle Off Fall Step Glide Orient Sink Hide SlidePose Clip ClipLegs ClipIK ClipHold Thruster"
 MODES=${*:-Off Glide Clip ClipLegs ClipIK ClipHold}
 die() { echo "clip-test: $*" >&2; exit 2; }
 for m in $MODES; do case " $NAMES " in *" $m "*) ;; *) die "unknown mode '$m' (known: $NAMES)";; esac; done
@@ -60,6 +60,8 @@ trial() {
   rb=${rb#OK }
   echo "   $1: $pg, runs=$(grep -c '"ev":"run_start"' "$3") $(grep -o '"dur":[0-9.]*' "$3" | tr '\n' ' ')"
   [ $pgrc -eq 1 ] && echo "   WARNING profiler errors (see first_err above)"
+  # thruster fields (builds with ThrusterMode.reds) must be clear too: a dirty one breaks the prefix match below
+  case "$rb" in *" thr="*) case "$rb" in *" thr=0.000 thr_owned=false"*) ;; *) rb="THRUSTER NOT CLEAR: $rb";; esac;; esac
   case "$rb" in "wallrun=0.000 legs=0.000 owned=false hold=false zero_pending=false"*) ;;
     *) echo "   WARNING wrapper/hold not clear after the run: $rb"; LEAK=1;; esac
   grep -q '"ev":"pose_leak"' "$3" && { echo "   WARNING pose_leak logged (the Tick backstop cleared something)"; LEAK=1; }

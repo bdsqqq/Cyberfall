@@ -234,6 +234,13 @@ public func CyberfallSelfTest() -> String {
   t.Check("invalidNoRearm", ip.wrapperOn ? 1.0 : 0.0, 0.0, 0.1);
   ip.BeginRun(9, false);
   t.Check("invalidCleared", ip.invalidated ? 1.0 : 0.0, 0.0, 0.1);
+  // Thruster (mode 12): nothing is owned without a player, and an invalidated run can't enter it.
+  ip.BeginRun(12, false);
+  ip.BeginClip(null, null);
+  t.Check("thrNoPlayer", ip.thrOn ? 1.0 : 0.0, 0.0, 0.1);
+  ip.Invalidate(null);
+  ip.BeginThruster(null, null);
+  t.Check("thrInvalid", ip.thrOn || NotEquals(ip.mode, 0) ? 1.0 : 0.0, 0.0, 0.1);
 
   return "\"pass\":" + IntToString(t.pass) + ",\"fail\":" + IntToString(t.fail) + ",\"first_fail\":\"" + t.first + "\"";
 }

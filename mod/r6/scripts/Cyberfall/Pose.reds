@@ -45,6 +45,8 @@ public enum CyberfallPoseSetting {
   ClipLegs = 10,
   ClipIK = 11,
   ClipHold = 12,
+  // Dev (dev/asset-proto-thr, needs CyberfallThrusterLegs.archive + .archive.xl): pose mode 12, ThrusterMode.reds.
+  Thruster = 13,
 }
 
 // The anim wrappers that gate dev/asset-proto's CyberfallWallrunLegs.archive.xl animsets. cyberfall_wallrun: hips and legs
@@ -68,10 +70,12 @@ public func CfWallrunWrapperSet(player: ref<PlayerPuppet>, key: CName, value: Fl
   };
 }
 
-// Both wrappers to 0. Clearing an already-clear wrapper is harmless.
+// Every Cyberfall wrapper to 0 (both wallrun keys and the thruster key). Clearing an already-clear wrapper is harmless.
+// Only the key: the thruster graph state itself is left by CfPose.EndThruster (ThrusterMode.reds).
 public func CfWallrunWrapperClearAll(player: ref<PlayerPuppet>) -> Void {
   CfWallrunWrapperSet(player, n"cyberfall_wallrun", 0.0);
   CfWallrunWrapperSet(player, n"cyberfall_wallrun_legs", 0.0);
+  CfWallrunWrapperSet(player, n"cyberfall_thr", 0.0);
 }
 
 // CET console / harness: Game.CfWallrunLegsWrapper(Game.GetPlayer(), true) sets cyberfall_wallrun; false clears both.
@@ -136,6 +140,9 @@ public func CfPoseModeName(mode: Int32) -> String {
   };
   if mode == 11 {
     return "CLIP HOLD";
+  };
+  if mode == 12 {
+    return "THRUSTER";
   };
   return mode == 0 ? "A" : (mode == 1 ? "B" : (mode == 2 ? "C" : (mode == 3 ? "D" : (mode == 4 ? "E" : (mode == 5 ? "F" : (mode == 6 ? "G" : "H"))))));
 }
@@ -245,7 +252,7 @@ public class CfPose {
   public let gait: ref<CfGait>;
   // 0 off, 1 fall pose only, 2 step (a new fixed target per step), 3 glide (targets that follow V), 4 orient, 5 sink, 6 hide,
   // 7 slide pose, 8 clip (wrapper cyberfall_wallrun + hand), 9 clip legs (cyberfall_wallrun_legs + hand), 10 clip + skate feet
-  // + hand, 11 clip hold (slide float held from jump entry + hand).
+  // + hand, 11 clip hold (slide float held from jump entry + hand), 12 thruster (AirThrusters state + cyberfall_thr + hand).
   public let mode: Int32;
   public let frame: Int32;
   public let lastRunFrame: Int32;
@@ -286,6 +293,17 @@ public class CfPose {
   // The last value queued for each wrapper key by CfWallrunWrapperSet (any caller), for the readback. Not the engine's weight.
   public let wrapperQueued: Float;
   public let wrapperLegsQueued: Float;
+  public let thrQueued: Float;
+  // Mode 12 (Thruster, ThrusterMode.reds): the graph is held in AirThrusters for the run. thrOn: owned (entered by BeginThruster,
+  // ended only by EndThruster). thrHandoff: an air-state OnExit kept it (re-arm the edge on the next run frame). thrRunFrames
+  // counts mode-12 run frames for the handoff watchdog (CfThrWatch). thrKicked: the run ended in a kick, so the airborne exit
+  // skips its Fall/StraightToFall (the kick's DoubleJump owns the graph).
+  public let thrOn: Bool;
+  public let thrHandoff: Bool;
+  public let thrRunFrames: Int32;
+  public let thrKicked: Bool;
+  public let thrEnters: Int32;
+  public let thrRearms: Int32;
   // Set when the pose setting changed during a run: the run keeps going with mode 0 (no pose) until the next BeginRun, so
   // RunFrame cannot re-arm the old mode's wrapper. Logged in the run_end summary.
   public let invalidated: Bool;
@@ -345,6 +363,8 @@ public class CfPose {
   public final func BeginRun(mode: Int32, sampling: Bool) -> Void {
     this.mode = mode;
     this.invalidated = false;
+    this.thrKicked = false;
+    this.thrRearms = 0;
     this.k = mode >= 2 ? CfSlowPoseK() : CfDefaultPoseK();
     this.sampling = sampling;
     this.gait.Reset();
@@ -522,6 +542,14 @@ public class CfPose {
       // An air-state change mid-run (jump -> fall) goes through OnExit's release, which clears the wrapper: set it again.
       this.BeginClip(player, scriptInterface);
     };
+    if this.mode == 12 && !this.invalidated {
+      this.thrRunFrames += 1;
+      if this.thrOn {
+        this.RearmThruster(scriptInterface);
+      } else {
+        this.BeginThruster(player, scriptInterface);
+      };
+    };
     if this.mode == 0 || this.runTime < this.k.engageDelay {
       return;
     };
@@ -550,9 +578,9 @@ public class CfPose {
     };
     this.axisT = t;
     this.axisN = n;
-    if this.mode == 6 || this.mode == 8 || this.mode == 9 || this.mode == 11 {
+    if this.mode == 6 || this.mode == 8 || this.mode == 9 || this.mode == 11 || this.mode == 12 {
       // Hide mode keeps the wall hand (the player's favourite part): no feet, only the arm target. The clip modes (8 Clip,
-      // 9 ClipLegs, 11 ClipHold) do the same, so the legs show the clip (or the held slide float) alone.
+      // 9 ClipLegs, 11 ClipHold, 12 Thruster) do the same, so the legs show the clip (or the held slide float) alone.
       this.HandFrame(player, p, n, t, f, gap, handsFree);
       return;
     };
@@ -698,6 +726,8 @@ public class CfPose {
     if this.mode < 1 {
       return;
     };
+    // Called after the run's Release: a thruster exit queued Fall/StraightToFall for the next frame; the kick's DoubleJump wins.
+    this.thrKicked = true;
     CyberfallLog("pose_kick", "\"ok\":" + (scriptInterface.PushAnimationEvent(n"DoubleJump") ? "true" : "false") + ",\"mode\":" + IntToString(this.mode));
   }
 
@@ -764,6 +794,10 @@ public class CfPose {
     };
     if this.mode == 11 && !this.holdOn {
       this.StartHold(scriptInterface);
+    };
+    if this.mode == 12 {
+      this.BeginThruster(player, scriptInterface);
+      return;
     };
     if this.mode < 8 || this.mode > 10 || !IsDefined(player) {
       return;
@@ -851,6 +885,7 @@ public class CfPose {
   // The pose setting changed: release everything and keep the rest of a still-running run pose-free (mode 0) until the next
   // BeginRun, so the old mode can't re-arm its wrapper or hold. Both wrapper keys are zeroed whatever CfPose thinks it owns.
   public final func Invalidate(player: ref<PlayerPuppet>) -> Void {
+    this.EndThruster(player, "invalidate");
     this.Release(player);
     CfWallrunWrapperClearAll(player);
     this.mode = 0;
@@ -863,6 +898,9 @@ public class CfPose {
     if !IsDefined(player) {
       return;
     };
+    // Only an owned thruster state is exited here (no StandEnter for players who never used mode 12); a hand-set one is the
+    // harness's to clear (hooks, run-f1.sh cleanup, CfThrusterRelease).
+    this.EndThruster(player, "zero");
     CfWallrunWrapperClearAll(player);
     this.wrapperOn = false;
     this.sessionCleared = true;
@@ -875,13 +913,18 @@ public class CfPose {
     if Equals(key, n"cyberfall_wallrun_legs") {
       this.wrapperLegsQueued = value;
     };
+    if Equals(key, n"cyberfall_thr") {
+      this.thrQueued = value;
+    };
   }
 
-  // One line for the harness: "wallrun=<q> legs=<q> owned=<b> hold=<b> zero_pending=<b> mode=<n> invalidated=<b>".
+  // One line for the harness: "wallrun=<q> legs=<q> owned=<b> hold=<b> zero_pending=<b> mode=<n> invalidated=<b> thr=<q>
+  // thr_owned=<b>" (the thruster fields last, so prefix matches on the older fields keep working).
   public final func WrapperState() -> String {
     return "wallrun=" + CyberfallF(this.wrapperQueued) + " legs=" + CyberfallF(this.wrapperLegsQueued) + " owned=" + (this.wrapperOn ? "true" : "false")
       + " hold=" + (this.holdOn ? "true" : "false") + " zero_pending=" + (this.holdZeroPending ? "true" : "false")
-      + " mode=" + IntToString(this.mode) + " invalidated=" + (this.invalidated ? "true" : "false");
+      + " mode=" + IntToString(this.mode) + " invalidated=" + (this.invalidated ? "true" : "false")
+      + " thr=" + CyberfallF(this.thrQueued) + " thr_owned=" + (this.thrOn ? "true" : "false");
   }
 
   // Take every target off. Safe to call at any time, from any state.
@@ -901,6 +944,12 @@ public class CfPose {
     let wrapperCleared: Bool = this.ClearWrapper(player);
     if endHold {
       this.EndHold(null);
+      // Schedules its own delayed wrapper flush.
+      this.EndThruster(player, "release");
+    } else {
+      // Air-state handoff (jump -> fall): the thruster state survives like a ClipHold float; the next run frame re-arms the
+      // edge, and the watchdog ends it if no run frame follows (a state that skips Tick, e.g. climbing).
+      this.NoteThrusterHandoff(player);
     };
     if this.slideOn {
       this.slideOn = false;
@@ -939,7 +988,7 @@ public class CfPose {
       ArrayClear(this.pending);
       return;
     };
-    if this.wrapperFlush && !this.wrapperOn {
+    if this.wrapperFlush && !this.wrapperOn && !this.thrOn {
       CfWallrunWrapperClearAll(player);
     };
     this.wrapperFlush = false;
@@ -978,6 +1027,11 @@ public class CfPose {
         leaked += 1;
       };
     };
+    if this.thrOn && (!running || this.frame - this.lastRunFrame > 2) {
+      if this.EndThruster(player, "tick") {
+        leaked += 1;
+      };
+    };
     if this.holdOn && this.frame - this.holdLastFrame > 2 {
       // No eligible air frame refreshed the hold (the flight ended somewhere Cyberfall does not see): clear it.
       this.EndHold(null);
@@ -993,6 +1047,78 @@ public class CfPose {
       leaked = this.Release(player);
     };
     return leaked;
+  }
+
+  // ---- Mode 12 (Thruster): ownership of the AirThrusters graph state. Helpers and the exit path in ThrusterMode.reds. ----
+  // Run start (BeginClip) or a re-arm in RunFrame: wrapper on, then the edge. Without a player nothing is owned.
+  public final func BeginThruster(player: ref<PlayerPuppet>, scriptInterface: ref<StateGameScriptInterface>) -> Void {
+    if this.invalidated || this.thrOn || !IsDefined(player) {
+      return;
+    };
+    CfThrWrapper(player, true);
+    this.thrOn = true;
+    this.thrHandoff = false;
+    this.thrEnters += 1;
+    let via: String = "si";
+    if !CfThrEdgeSi(scriptInterface) {
+      // No interface, or it refused: the queued path instead.
+      this.Fail("SetAnimationParameterFeature:AirThrusterData");
+      via = "queued";
+      CfThrState(player, 0);
+      CfThrState(player, 1);
+    };
+    CyberfallLog("pose_thr", "\"on\":true,\"via\":\"" + via + "\",\"enters\":" + IntToString(this.thrEnters) + ",\"run_t\":" + CyberfallF(this.runTime));
+  }
+
+  // An air-state handoff kept the state (ReleaseKeepHold): re-send the edge through this frame's interface, so a vanilla `Fall`
+  // that parked the inner machine in thrusters_end restarts at thrusters_start. Off with Cyberfall.thrRearm false.
+  public final func RearmThruster(scriptInterface: ref<StateGameScriptInterface>) -> Void {
+    if !this.thrOn || !this.thrHandoff {
+      return;
+    };
+    this.thrHandoff = false;
+    if !TweakDBInterface.GetBool(t"Cyberfall.thrRearm", true) {
+      return;
+    };
+    this.thrRearms += 1;
+    CyberfallLog("pose_thr", "\"rearm\":" + IntToString(this.thrRearms) + ",\"ok\":" + (CfThrEdgeSi(scriptInterface) ? "true" : "false") + ",\"run_t\":" + CyberfallF(this.runTime));
+  }
+
+  // End an owned thruster state (exit + the delayed wrapper flush). Returns whether one was owned. Without a
+  // player the flag stays up and the next Tick or Release with a player ends it.
+  public final func EndThruster(player: ref<PlayerPuppet>, cause: String) -> Bool {
+    if !this.thrOn || !IsDefined(player) {
+      return false;
+    };
+    let airborne: Bool = false;
+    let sys: ref<CyberfallSystem> = CyberfallSystem.Get(player.GetGame());
+    if IsDefined(sys) {
+      airborne = sys.airborne;
+    };
+    CfThrusterExitFrom(player, airborne, true);
+    this.thrOn = false;
+    this.thrHandoff = false;
+    // The same delayed flush the Clip wrappers get (CfPose.Flush): clears every wrapper key once more in case this clear raced
+    // a state change.
+    this.wrapperFlush = true;
+    let flush: ref<CfPoseFlush> = new CfPoseFlush();
+    flush.game = player.GetGame();
+    GameInstance.GetDelaySystem(player.GetGame()).DelayCallback(flush, 0.1);
+    CyberfallLog("pose_thr", "\"on\":false,\"cause\":\"" + cause + "\",\"airborne\":" + (airborne ? "true" : "false") + ",\"rearms\":" + IntToString(this.thrRearms) + ",\"run_t\":" + CyberfallF(this.runTime));
+    return true;
+  }
+
+  // An air state's OnExit kept the thruster state (ReleaseKeepHold, jump -> fall). Flag a re-arm for the next run frame and
+  // start the watchdog: if no mode-12 run frame follows within 0.25 s (the next state skips Tick, e.g. climbing), end it.
+  public final func NoteThrusterHandoff(player: ref<PlayerPuppet>) -> Void {
+    if !this.thrOn || !IsDefined(player) {
+      return;
+    };
+    this.thrHandoff = true;
+    let w: ref<CfThrWatch> = new CfThrWatch();
+    w.game = player.GetGame();
+    w.runFrames = this.thrRunFrames;
+    GameInstance.GetDelaySystem(player.GetGame()).DelayCallback(w, 0.25);
   }
 
   // The `pose` object of a run_end line. Call after Release, so `live` is what is still held.
@@ -1013,6 +1139,9 @@ public class CfPose {
       + ",\"dist\":" + CyberfallF(this.dist) + ",\"hand_frames\":" + IntToString(this.handFrames) + ",\"hand_side\":" + IntToString(this.handSide)
       + ",\"feet_frames\":" + IntToString(this.feetFrames) + ",\"api_fail\":" + IntToString(this.apiFails) + ",\"sig_adds\":" + IntToString(this.sigAdds)
       + ",\"ids\":[" + IntToString(this.idMax < 0 ? 0 : this.idMin) + "," + IntToString(Max(this.idMax, 0)) + "]";
+    if this.mode == 12 {
+      s += ",\"thr_rearms\":" + IntToString(this.thrRearms) + ",\"thr_on\":" + (this.thrOn ? "true" : "false");
+    };
     if this.slotsOk {
       let faMin: Float = 1000.0;
       let faMax: Float = -1000.0;

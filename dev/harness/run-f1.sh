@@ -137,6 +137,8 @@ local a=NewObject('AnimFeature_AirThrusterData'); a.state=0; AnimationController
   "$HERE/setpose.sh" "$PREV" >/dev/null 2>&1 || { echo "run-f1: WARNING could not restore pose $PREV" >&2; ok=0; }
   wo=$("$HERE/wrapper-off.sh" 2>&1) || { echo "run-f1: WARNING wrapper-off.sh failed: $wo" >&2; ok=0; }
   rb=$("$HERE/lua.sh" 'return Game.CfWallrunWrapperState(Game.GetPlayer())' 2>/dev/null); rb=${rb#OK }
+  # thruster fields (builds with ThrusterMode.reds) must be clear too: a dirty one breaks the prefix match below
+  case "$rb" in *" thr="*) case "$rb" in *" thr=0.000 thr_owned=false"*) ;; *) rb="THRUSTER NOT CLEAR: $rb";; esac;; esac
   case "$rb" in "wallrun=0.000 legs=0.000 owned=false hold=false zero_pending=false"*) ;;
     *) echo "run-f1: WARNING wrapper readback not clear after cleanup: $rb" >&2; ok=0;; esac
   lk=$("$RIG/look.sh" 0 2>&1); lrc=$?
@@ -223,6 +225,8 @@ getprof() {
 checkclear() {
   rb=$("$HERE/lua.sh" 'return Game.CfWallrunWrapperState(Game.GetPlayer())') || { echo "   readback failed after $1: $rb"; HERR=1; return 1; }
   rb=${rb#OK }
+  # thruster fields (builds with ThrusterMode.reds) must be clear too: a dirty one breaks the prefix match below
+  case "$rb" in *" thr="*) case "$rb" in *" thr=0.000 thr_owned=false"*) ;; *) rb="THRUSTER NOT CLEAR: $rb";; esac;; esac
   case "$rb" in "wallrun=0.000 legs=0.000 owned=false hold=false zero_pending=false"*) ;;
     *) echo "   WARNING wrapper/hold not clear after $1: $rb"; LEAK=1;; esac
   [ -n "$2" ] && [ -f "$2" ] && grep -q '"ev":"pose_leak"' "$2" && { echo "   WARNING pose_leak logged in $1"; LEAK=1; }
