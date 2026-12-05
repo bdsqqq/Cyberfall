@@ -20,5 +20,5 @@ for e in new['animations']:
             g = agg.setdefault(r, [0, 0, ''])
             if d > g[0]: g[0], g[2] = d, f'{nm}@{n}'
             g[1] = max(g[1], q)
-print(os.path.basename(built), 'max per-frame model-space deviation from vanilla, all 27 clips x 30 samples:')
+print(os.path.basename(built), "max per-frame model-space deviation from vanilla, all %d clips x 30 samples:" % len(new["animations"]))
 for r in sorted(agg): print(f'  {r:12s} {agg[r][0]:8.2f} mm {agg[r][1]:7.2f} deg  (worst {agg[r][2]})')

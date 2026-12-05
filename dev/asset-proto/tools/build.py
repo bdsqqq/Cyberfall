@@ -3,7 +3,8 @@
 usage: python3 -I build.py <json_root> <out_dir>
   json_root = dir holding base/animations/player/... and base/characters/entities/player/*.rig.json (WolvenKit 9.1 json)
 
-for every Ground fpp gait clip the graph samples (walk slow/fast, jog, sprint) it copies the vanilla entry (name,
+for every Ground fpp gait clip the graph samples (walk slow/fast, jog, sprint) and every Jump/jump + Jump/land clip
+(jump_sprint and its siblings, see JUMP) it copies the vanilla entry (name,
 duration, frames, events, float tracks, every arm/hand/spine/camera key byte for byte) and overwrites ONLY the
 lower-body channels with one held frame of fall_loop (same rig, same body type), keeping each channel's key count
 and key times. two variants:
@@ -21,6 +22,12 @@ GAIT = ([f'fpp_walk_slow_{a}' for a in ('0', '045', '090', '135', '180', '225', 
         [f'fpp_walk_fast_{a}' for a in ('0', '045', '090', '135', '180', '225', '270', '315')] +
         [f'fpp_jog_{a}' for a in ('0', '045', '090', '135', '180', '225', '270', '315')] +
         ['fpp_sprint_0', 'fpp_sprint_left', 'fpp_sprint_right'])
+# Jump state (SM #1650): every clip its inner `jump` and `land` states sample (player_locomotion.sm_clips.txt L61-62,
+# minus landing_* and the unextracted wallrun_prepose_*). jump_sprint is the one measured on the wallrun (c1); the
+# siblings are picked by the same switches (speed <=5.4 -> jump_0, strafeYaw sector -> jump_90/180/270, idle -> jump_idle,
+# fall>0 -> fall_jog, spatial flag -> jump_idle_climb_fail), so leaving them out lets the graph bypass the swap.
+JUMP = ['jump_sprint', 'jump_0', 'jump_90', 'jump_180', 'jump_270', 'jump_idle', 'fall_jog', 'jump_idle_climb_fail']
+CLIPS = GAIT + JUMP
 SOURCE = 'fall_loop'
 SOURCE_T = 0.0  # held frame (normalized); frame 0
 LEGS = ['LeftUpLeg', 'RightUpLeg', 'LeftLeg', 'RightLeg', 'LeftFoot', 'RightFoot', 'LeftHeel', 'RightHeel', 'LeftToeBase', 'RightToeBase']
@@ -132,8 +139,8 @@ def main():
         src_ch = AB.channels(AB.decode(sb, AB.raw_bytes(sb)))
         for variant in ('hold', 'legs'):
             entries, chunks = [], []
-            hid = 0; n = len(GAIT)
-            for ci, clip in enumerate(GAIT):
+            hid = 0; n = len(CLIPS)
+            for ci, clip in enumerate(CLIPS):
                 e = copy.deepcopy(loco[clip])
                 data, touched, counts = rebuild(e, rig, src_ch, variant)
                 A = e['Data']['animation']['Data']; buf = A['animBuffer']['Data']

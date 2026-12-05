@@ -1,0 +1,104 @@
+## jump_sprint: 1.3000s frames 40 roundtrip EXACT
+  arm_ik_ctrl  rot keyed  22 moving   8 max  179.6 deg (Torso_LeftArm_Hand_IK_JNT) | pos keyed  22 moving  12 max  950.9 mm (Torso_LeftArm_Hand_IK_JNT)
+  arms         rot keyed   6 moving   6 max  108.9 deg (RightArm) | pos keyed   6 moving   2 max  219.3 mm (RightShoulder)
+  camera       rot keyed   5 moving   0 max    0.0 deg () | pos keyed   5 moving   0 max    0.0 mm ()
+  hands        rot keyed  44 moving  37 max   78.2 deg (LeftHand) | pos keyed  44 moving   0 max    0.0 mm ()
+  hips         rot keyed  17 moving   2 max   35.4 deg (Torso_Hips_Offset_JNT) | pos keyed  17 moving   3 max  181.8 mm (Hips)
+  leg_ik_ctrl  rot keyed  11 moving   5 max   35.4 deg (Torso_RightLeg_Foot_IK_JNT) | pos keyed  11 moving   9 max  734.6 mm (Torso_RightLeg_PoleVector_JNT)
+  legs         rot keyed  10 moving   0 max    0.0 deg () | pos keyed  10 moving   0 max    0.0 mm ()
+  neck/head    rot keyed   5 moving   0 max    0.0 deg () | pos keyed   5 moving   0 max    0.0 mm ()
+  root         rot keyed   3 moving   0 max    0.0 deg () | pos keyed   3 moving   1 max  347.9 mm (reference_joint)
+  spine/chest  rot keyed  29 moving   5 max   37.2 deg (Torso_Chest_Offset_JNT) | pos keyed  29 moving  14 max  189.5 mm (Torso_Spine_Up_GRP)
+  float tracks animated: {'modelSpacePositionX': (-0.0, -0.0)}
+  const tracks: {'cameraUpOffset': 0.0, 'chestUpOffset': 0.0, 'chestSpineStretchFactor': 1.0, 'hipsUpOffset': 0.0, 'headBodyPartVis': 1.0, 'leftArmBodyPartVis': 1.0, 'rightArmBodyPartVis': 1.0, 'legsBodyPartVis': 1.0, 'leftHandWorldSpace': 0.0, 'rightHandWorldSpace': 0.0, 'leftFootWorldSpace': 0.0, 'rightFootWorldSpace': 0.0, 'fovOverride': 0.0, 'fovValue': 48.211, 'modelSpacePositionY': 0.0, 'modelSpacePositionZ': 0.0, 'allowFeetIk': 0.0, 'enableLeftFootIk': 0.0, 'enableRightFootIk': 0.0, 'footStepOffsetX': 0.0, 'footStepOffsetY': 0.0, 'footStepOffsetZ': 0.0}
+## jump_0: 1.0333s frames 32 roundtrip EXACT
+  arm_ik_ctrl  rot keyed  22 moving   8 max  156.8 deg (arm_left_ik) | pos keyed  22 moving  12 max 3471.5 mm (weapon_target_aim)
+  arms         rot keyed   6 moving   6 max   86.5 deg (RightArm) | pos keyed   6 moving   2 max    5.8 mm (LeftShoulder)
+  camera       rot keyed   5 moving   0 max    0.0 deg () | pos keyed   5 moving   2 max  123.1 mm (Torso_fppCamera_Aim_JNT)
+  hands        rot keyed  44 moving  36 max   47.8 deg (RightHandPinky3) | pos keyed  44 moving   0 max    0.0 mm ()
+  hips         rot keyed  17 moving   2 max   40.0 deg (Torso_Hips_Offset_JNT) | pos keyed  17 moving   2 max  173.2 mm (Torso_Hips_Offset_JNT)
+  leg_ik_ctrl  rot keyed  11 moving   5 max   40.0 deg (legs_ik_A_master) | pos keyed  11 moving   9 max  776.7 mm (Torso_RightLeg_PoleVector_JNT)
+  legs         rot keyed  10 moving   0 max    0.0 deg () | pos keyed  10 moving   0 max    0.0 mm ()
+  neck/head    rot keyed   5 moving   0 max    0.0 deg () | pos keyed   5 moving   0 max    0.0 mm ()
+  root         rot keyed   3 moving   0 max    0.0 deg () | pos keyed   3 moving   1 max 3471.5 mm (reference_joint)
+  spine/chest  rot keyed  29 moving   5 max   24.6 deg (Torso_Chest_Offset_JNT) | pos keyed  29 moving  14 max  238.7 mm (Torso_Spine_Up_GRP)
+  float tracks animated: {'modelSpacePositionX': (-0.0, 0.0), 'modelSpacePositionY': (-0.0, 0.0), 'modelSpacePositionZ': (-0.0, 0.0)}
+  const tracks: {'cameraUpOffset': 0.0, 'chestUpOffset': 0.0, 'chestSpineStretchFactor': 1.0, 'hipsUpOffset': 0.0, 'headBodyPartVis': 1.0, 'leftArmBodyPartVis': 1.0, 'rightArmBodyPartVis': 1.0, 'legsBodyPartVis': 1.0, 'leftHandWorldSpace': 0.0, 'rightHandWorldSpace': 0.0, 'leftFootWorldSpace': 0.0, 'rightFootWorldSpace': 0.0, 'fovOverride': 0.0, 'fovValue': 48.211, 'allowFeetIk': 0.0, 'enableLeftFootIk': 0.0, 'enableRightFootIk': 0.0, 'footStepOffsetX': 0.0, 'footStepOffsetY': 0.0, 'footStepOffsetZ': 0.0}
+## jump_90: 1.0333s frames 32 roundtrip EXACT
+  arm_ik_ctrl  rot keyed  22 moving   8 max  121.4 deg (arm_left_ik) | pos keyed  22 moving  12 max 3588.3 mm (weapon_target_aim)
+  arms         rot keyed   6 moving   6 max   78.2 deg (RightArm) | pos keyed   6 moving   0 max    0.0 mm ()
+  camera       rot keyed   5 moving   0 max    0.0 deg () | pos keyed   5 moving   0 max    0.0 mm ()
+  hands        rot keyed  44 moving  38 max   52.8 deg (RightHandPinky3) | pos keyed  44 moving   0 max    0.0 mm ()
+  hips         rot keyed  17 moving   2 max   12.6 deg (Torso_Hips_Offset_JNT) | pos keyed  17 moving   3 max  307.0 mm (Torso_COG_Control_JNT)
+  leg_ik_ctrl  rot keyed  11 moving   5 max   12.6 deg (Torso_LeftLeg_Foot_IK_JNT) | pos keyed  11 moving   9 max  312.5 mm (Torso_RightLeg_PoleVector_JNT)
+  legs         rot keyed  10 moving   0 max    0.0 deg () | pos keyed  10 moving   0 max    0.0 mm ()
+  neck/head    rot keyed   5 moving   0 max    0.0 deg () | pos keyed   5 moving   0 max    0.0 mm ()
+  root         rot keyed   3 moving   0 max    0.0 deg () | pos keyed   3 moving   1 max 3588.3 mm (reference_joint)
+  spine/chest  rot keyed  29 moving   5 max   34.4 deg (Spine3) | pos keyed  29 moving  15 max  159.0 mm (Torso_Chest_Offset_JNT)
+  float tracks animated: {'modelSpacePositionX': (0.0, 0.0), 'modelSpacePositionY': (-0.0, 0.0), 'modelSpacePositionZ': (-0.0, 0.0)}
+  const tracks: {'cameraUpOffset': 0.0, 'chestUpOffset': 0.0, 'chestSpineStretchFactor': 1.0, 'hipsUpOffset': 0.0, 'headBodyPartVis': 1.0, 'leftArmBodyPartVis': 1.0, 'rightArmBodyPartVis': 1.0, 'legsBodyPartVis': 1.0, 'leftHandWorldSpace': 0.0, 'rightHandWorldSpace': 0.0, 'leftFootWorldSpace': 0.0, 'rightFootWorldSpace': 0.0, 'fovOverride': 0.0, 'fovValue': 48.211, 'allowFeetIk': 0.0, 'enableLeftFootIk': 0.0, 'enableRightFootIk': 0.0, 'footStepOffsetX': 0.0, 'footStepOffsetY': 0.0, 'footStepOffsetZ': 0.0}
+## jump_180: 0.9333s frames 29 roundtrip EXACT
+  arm_ik_ctrl  rot keyed  22 moving   6 max   60.3 deg (arm_left_ik) | pos keyed  22 moving  11 max  301.5 mm (Torso_LeftArm_Hand_IK_JNT)
+  arms         rot keyed   6 moving   6 max   47.3 deg (LeftArm) | pos keyed   6 moving   0 max    0.0 mm ()
+  camera       rot keyed   5 moving   0 max    0.0 deg () | pos keyed   5 moving   0 max    0.0 mm ()
+  hands        rot keyed  44 moving   2 max   15.1 deg (RightHand) | pos keyed  44 moving   0 max    0.0 mm ()
+  hips         rot keyed  17 moving   7 max   31.3 deg (Hips) | pos keyed  17 moving   3 max   91.4 mm (Torso_Hips_SpineTarget_JNT)
+  leg_ik_ctrl  rot keyed  11 moving   5 max   31.3 deg (Torso_LeftLeg_Foot_IK_JNT) | pos keyed  11 moving   9 max  463.8 mm (Torso_RightLeg_PoleVector_JNT)
+  legs         rot keyed  10 moving   0 max    0.0 deg () | pos keyed  10 moving   0 max    0.0 mm ()
+  neck/head    rot keyed   5 moving   0 max    0.0 deg () | pos keyed   5 moving   0 max    0.0 mm ()
+  root         rot keyed   3 moving   0 max    0.0 deg () | pos keyed   3 moving   0 max    0.0 mm ()
+  spine/chest  rot keyed  29 moving   4 max   15.6 deg (Spine) | pos keyed  29 moving  13 max   85.8 mm (Torso_Spine_Up_GRP)
+  float tracks animated: {'hipsUpOffset': (-0.396, 7.794)}
+  const tracks: {'cameraUpOffset': 0.0, 'chestUpOffset': 0.0, 'chestSpineStretchFactor': 1.0, 'headBodyPartVis': 1.0, 'leftArmBodyPartVis': 1.0, 'rightArmBodyPartVis': 1.0, 'legsBodyPartVis': 1.0, 'leftHandWorldSpace': 0.0, 'rightHandWorldSpace': 0.0, 'leftFootWorldSpace': 0.0, 'rightFootWorldSpace': 0.0, 'fovOverride': 0.0, 'fovValue': 48.211, 'modelSpacePositionX': 0.0, 'modelSpacePositionY': 0.0, 'modelSpacePositionZ': 0.0, 'allowFeetIk': 0.0, 'enableLeftFootIk': 0.0, 'enableRightFootIk': 0.0, 'footStepOffsetX': 0.0, 'footStepOffsetY': 0.0, 'footStepOffsetZ': 0.0}
+## jump_270: 1.0333s frames 32 roundtrip EXACT
+  arm_ik_ctrl  rot keyed  22 moving   8 max  111.8 deg (arm_left_ik) | pos keyed  22 moving  12 max 3774.0 mm (weapon_target_aim)
+  arms         rot keyed   6 moving   6 max   56.8 deg (LeftForeArm) | pos keyed   6 moving   0 max    0.0 mm ()
+  camera       rot keyed   5 moving   0 max    0.0 deg () | pos keyed   5 moving   0 max    0.0 mm ()
+  hands        rot keyed  44 moving  36 max   78.0 deg (RightHand) | pos keyed  44 moving   0 max    0.0 mm ()
+  hips         rot keyed  17 moving   2 max   36.3 deg (Torso_Hips_Offset_JNT) | pos keyed  17 moving   3 max  189.6 mm (Hips)
+  leg_ik_ctrl  rot keyed  11 moving   5 max   36.3 deg (Torso_RightLeg_Foot_IK_JNT) | pos keyed  11 moving   9 max  835.3 mm (Torso_RightLeg_PoleVector_JNT)
+  legs         rot keyed  10 moving   0 max    0.0 deg () | pos keyed  10 moving   0 max    0.0 mm ()
+  neck/head    rot keyed   5 moving   0 max    0.0 deg () | pos keyed   5 moving   0 max    0.0 mm ()
+  root         rot keyed   3 moving   0 max    0.0 deg () | pos keyed   3 moving   1 max 3774.0 mm (reference_joint)
+  spine/chest  rot keyed  29 moving   5 max   41.0 deg (Torso_Chest_Offset_JNT) | pos keyed  29 moving  15 max  177.8 mm (Torso_Spine2_Up_GRP)
+  float tracks animated: {'modelSpacePositionX': (-0.0, 0.0), 'modelSpacePositionY': (0.0, 0.0), 'modelSpacePositionZ': (-0.0, 0.0)}
+  const tracks: {'cameraUpOffset': 0.0, 'chestUpOffset': 0.0, 'chestSpineStretchFactor': 1.0, 'hipsUpOffset': 0.0, 'headBodyPartVis': 1.0, 'leftArmBodyPartVis': 1.0, 'rightArmBodyPartVis': 1.0, 'legsBodyPartVis': 1.0, 'leftHandWorldSpace': 0.0, 'rightHandWorldSpace': 0.0, 'leftFootWorldSpace': 0.0, 'rightFootWorldSpace': 0.0, 'fovOverride': 0.0, 'fovValue': 48.211, 'allowFeetIk': 0.0, 'enableLeftFootIk': 0.0, 'enableRightFootIk': 0.0, 'footStepOffsetX': 0.0, 'footStepOffsetY': 0.0, 'footStepOffsetZ': 0.0}
+## jump_idle: 3.3333s frames 101 roundtrip EXACT
+  arm_ik_ctrl  rot keyed  22 moving   8 max   76.9 deg (Torso_World_LeftArm_Hand_IK_JNT) | pos keyed  22 moving  14 max  496.7 mm (Torso_LeftArm_Hand_IK_JNT)
+  arms         rot keyed   6 moving   6 max   78.1 deg (RightForeArm) | pos keyed   6 moving   2 max   40.6 mm (RightShoulder)
+  camera       rot keyed   5 moving   0 max    0.0 deg () | pos keyed   5 moving   0 max    0.0 mm ()
+  hands        rot keyed  44 moving   2 max   34.4 deg (RightHand) | pos keyed  44 moving   2 max   15.4 mm (WeaponLeft)
+  hips         rot keyed  17 moving   2 max   19.9 deg (Hips) | pos keyed  17 moving   2 max  194.3 mm (Hips)
+  leg_ik_ctrl  rot keyed  11 moving   5 max   19.8 deg (Torso_RightLeg_Foot_IK_JNT) | pos keyed  11 moving   9 max  458.8 mm (Torso_RightLeg_PoleVector_JNT)
+  legs         rot keyed  10 moving   0 max    0.0 deg () | pos keyed  10 moving   0 max    0.0 mm ()
+  neck/head    rot keyed   5 moving   0 max    0.0 deg () | pos keyed   5 moving   0 max    0.0 mm ()
+  root         rot keyed   3 moving   0 max    0.0 deg () | pos keyed   3 moving   1 max  286.6 mm (reference_joint)
+  spine/chest  rot keyed  29 moving   5 max   29.1 deg (Torso_Chest_Offset_JNT) | pos keyed  29 moving  14 max  186.7 mm (Torso_Spine1_Q_GRP)
+  float tracks animated: none (all const)
+  const tracks: {'cameraUpOffset': 0.0, 'chestUpOffset': 0.0, 'chestSpineStretchFactor': 1.0, 'hipsUpOffset': 0.0, 'headBodyPartVis': 1.0, 'leftArmBodyPartVis': 1.0, 'rightArmBodyPartVis': 1.0, 'legsBodyPartVis': 1.0, 'leftHandWorldSpace': 0.0, 'rightHandWorldSpace': 0.0, 'leftFootWorldSpace': 0.0, 'rightFootWorldSpace': 0.0, 'fovOverride': 0.0, 'fovValue': 48.211, 'modelSpacePositionX': -0.0, 'modelSpacePositionY': 0.0, 'modelSpacePositionZ': 0.0, 'allowFeetIk': 0.0, 'enableLeftFootIk': 0.0, 'enableRightFootIk': 0.0, 'footStepOffsetX': 0.0, 'footStepOffsetY': 0.0, 'footStepOffsetZ': 0.0}
+## fall_jog: 0.7000s frames 22 roundtrip EXACT
+  arm_ik_ctrl  rot keyed  22 moving   8 max  142.9 deg (arm_left_ik) | pos keyed  22 moving  12 max 3148.7 mm (weapon_target_aim)
+  arms         rot keyed   6 moving   6 max   67.1 deg (LeftForeArm) | pos keyed   6 moving   2 max    8.3 mm (RightShoulder)
+  camera       rot keyed   5 moving   0 max    0.0 deg () | pos keyed   5 moving   2 max   79.4 mm (Torso_fppCamera_Target_JNT)
+  hands        rot keyed  44 moving  36 max   58.6 deg (LeftHandPinky3) | pos keyed  44 moving   0 max    0.0 mm ()
+  hips         rot keyed  17 moving   2 max   15.0 deg (Torso_Hips_Offset_JNT) | pos keyed  17 moving   2 max  183.4 mm (Hips)
+  leg_ik_ctrl  rot keyed  11 moving   5 max   15.0 deg (Torso_LeftLeg_Foot_IK_JNT) | pos keyed  11 moving   9 max  358.8 mm (Torso_LeftLeg_PoleVector_JNT)
+  legs         rot keyed  10 moving   0 max    0.0 deg () | pos keyed  10 moving   0 max    0.0 mm ()
+  neck/head    rot keyed   5 moving   0 max    0.0 deg () | pos keyed   5 moving   0 max    0.0 mm ()
+  root         rot keyed   3 moving   0 max    0.0 deg () | pos keyed   3 moving   1 max 3148.7 mm (reference_joint)
+  spine/chest  rot keyed  29 moving   5 max    9.7 deg (Spine3) | pos keyed  29 moving  14 max  179.0 mm (Torso_Spine_Up_GRP)
+  float tracks animated: {'modelSpacePositionX': (0.0, 0.0), 'modelSpacePositionY': (-0.0, 0.0), 'modelSpacePositionZ': (-0.0, 0.0)}
+  const tracks: {'cameraUpOffset': 0.0, 'chestUpOffset': 0.0, 'chestSpineStretchFactor': 1.0, 'hipsUpOffset': 0.0, 'headBodyPartVis': 1.0, 'leftArmBodyPartVis': 1.0, 'rightArmBodyPartVis': 1.0, 'legsBodyPartVis': 1.0, 'leftHandWorldSpace': 0.0, 'rightHandWorldSpace': 0.0, 'leftFootWorldSpace': 0.0, 'rightFootWorldSpace': 0.0, 'fovOverride': 0.0, 'fovValue': 48.211, 'allowFeetIk': 0.0, 'enableLeftFootIk': 0.0, 'enableRightFootIk': 0.0, 'footStepOffsetX': 0.0, 'footStepOffsetY': 0.0, 'footStepOffsetZ': 0.0}
+## jump_idle_climb_fail: 2.2000s frames 67 roundtrip EXACT
+  arm_ik_ctrl  rot keyed  22 moving   8 max  122.8 deg (arm_left_ik) | pos keyed  22 moving  17 max  864.1 mm (Torso_World_RightArm_Hand_IK_JNT)
+  arms         rot keyed   6 moving   6 max  105.3 deg (RightArm) | pos keyed   6 moving   2 max  132.1 mm (RightShoulder)
+  camera       rot keyed   5 moving   0 max    0.0 deg () | pos keyed   5 moving   2 max  155.4 mm (Torso_fppCamera_Aim_JNT)
+  hands        rot keyed  44 moving  40 max   69.2 deg (LeftHandPinky2) | pos keyed  44 moving   2 max  252.1 mm (WeaponRight)
+  hips         rot keyed  17 moving   2 max   25.4 deg (Hips) | pos keyed  17 moving   2 max  280.5 mm (Hips)
+  leg_ik_ctrl  rot keyed  11 moving   5 max   25.3 deg (Torso_RightLeg_Foot_IK_JNT) | pos keyed  11 moving   9 max  776.4 mm (Torso_LeftLeg_PoleVector_JNT)
+  legs         rot keyed  10 moving   0 max    0.0 deg () | pos keyed  10 moving   0 max    0.0 mm ()
+  neck/head    rot keyed   5 moving   0 max    0.0 deg () | pos keyed   5 moving   0 max    0.0 mm ()
+  root         rot keyed   3 moving   0 max    0.0 deg () | pos keyed   3 moving   1 max  441.6 mm (reference_joint)
+  spine/chest  rot keyed  29 moving   5 max   26.8 deg (Torso_Chest_Offset_JNT) | pos keyed  29 moving  14 max  257.9 mm (Torso_Spine1_Q_GRP)
+  float tracks animated: none (all const)
+  const tracks: {'cameraUpOffset': 0.0, 'chestUpOffset': 0.0, 'chestSpineStretchFactor': 1.0, 'hipsUpOffset': 0.0, 'headBodyPartVis': 1.0, 'leftArmBodyPartVis': 1.0, 'rightArmBodyPartVis': 1.0, 'legsBodyPartVis': 1.0, 'leftHandWorldSpace': 0.0, 'rightHandWorldSpace': 0.0, 'leftFootWorldSpace': 0.0, 'rightFootWorldSpace': 0.0, 'fovOverride': 0.0, 'fovValue': 48.211, 'modelSpacePositionX': 0.0, 'modelSpacePositionY': 0.0, 'modelSpacePositionZ': 0.0, 'allowFeetIk': 0.0, 'enableLeftFootIk': 0.0, 'enableRightFootIk': 0.0, 'footStepOffsetX': 0.0, 'footStepOffsetY': 0.0, 'footStepOffsetZ': 0.0}

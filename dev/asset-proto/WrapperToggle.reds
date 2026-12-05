@@ -1,3 +1,7 @@
+// SUPERSEDED (5 Dec): the mod now carries this toggle (mod/r6/scripts/Cyberfall/Pose.reds: CfWallrunLegsWrapper,
+// CfWallrunLegsOnlyWrapper, CfWallrunWrapperSet) and the Clip pose modes wire it in. Do NOT copy this file into r6/scripts:
+// the global names would collide. Kept as the original reference for the call sites below.
+//
 // dev prototype, NOT in mod/r6/scripts: copy into r6/scripts/Cyberfall/ only for the asset-route test.
 // Toggles the anim wrapper that gates archive/pc/mod/CyberfallWallrunLegs.archive.xl. Same event vanilla and UTPP use
 // (utpp_body.reds UTPPSetFootTpp): AnimWrapperWeightSetter queued on the player.

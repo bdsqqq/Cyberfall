@@ -1,0 +1,79 @@
+male jump_sprint: vanilla Hips Z range 147 mm; Hips->Spine length vanilla 103-103 mm, hold 27-153 mm
+   f18 vanHipsZ    855 vanFootZ-hips L  -738 R  -113 | hipsSpine van  103 hold   57
+   f19 vanHipsZ    878 vanFootZ-hips L  -794 R  -190 | hipsSpine van  103 hold   46
+   f20 vanHipsZ    907 vanFootZ-hips L  -833 R  -283 | hipsSpine van  103 hold   50
+   f21 vanHipsZ    937 vanFootZ-hips L  -851 R  -375 | hipsSpine van  103 hold   70
+   f22 vanHipsZ    874 vanFootZ-hips L  -791 R  -531 | hipsSpine van  103 hold   55
+   f23 vanHipsZ    849 vanFootZ-hips L  -758 R  -673 | hipsSpine van  103 hold   70
+   f24 vanHipsZ    834 vanFootZ-hips L  -715 R  -689 | hipsSpine van  103 hold   70
+   f25 vanHipsZ    818 vanFootZ-hips L  -626 R  -680 | hipsSpine van  103 hold   72
+   f26 vanHipsZ    801 vanFootZ-hips L  -496 R  -722 | hipsSpine van  103 hold   81
+   f27 vanHipsZ    796 vanFootZ-hips L  -358 R  -721 | hipsSpine van  103 hold   84
+   f28 vanHipsZ    790 vanFootZ-hips L  -243 R  -719 | hipsSpine van  103 hold   86
+   f29 vanHipsZ    811 vanFootZ-hips L  -191 R  -740 | hipsSpine van  103 hold   60
+   f30 vanHipsZ    832 vanFootZ-hips L  -268 R  -758 | hipsSpine van  103 hold   38
+   f31 vanHipsZ    853 vanFootZ-hips L  -376 R  -760 | hipsSpine van  103 hold   27
+   f32 vanHipsZ    868 vanFootZ-hips L  -445 R  -770 | hipsSpine van  103 hold   53
+   f33 vanHipsZ    883 vanFootZ-hips L  -522 R  -770 | hipsSpine van  103 hold   89
+   f34 vanHipsZ    899 vanFootZ-hips L  -651 R  -716 | hipsSpine van  103 hold  107
+   f35 vanHipsZ    915 vanFootZ-hips L  -775 R  -611 | hipsSpine van  103 hold  126
+   f36 vanHipsZ    899 vanFootZ-hips L  -807 R  -443 | hipsSpine van  103 hold  134
+   f37 vanHipsZ    882 vanFootZ-hips L  -808 R  -307 | hipsSpine van  103 hold  147
+   f38 vanHipsZ    868 vanFootZ-hips L  -780 R  -270 | hipsSpine van  103 hold  150
+   f39 vanHipsZ    854 vanFootZ-hips L  -760 R  -257 | hipsSpine van  103 hold  153
+male jump_0: vanilla Hips Z range 162 mm; Hips->Spine length vanilla 103-103 mm, hold 47-175 mm
+   f18 vanHipsZ    798 vanFootZ-hips L  -711 R  -453 | hipsSpine van  103 hold   88
+   f19 vanHipsZ    795 vanFootZ-hips L  -702 R  -573 | hipsSpine van  103 hold   96
+   f20 vanHipsZ    806 vanFootZ-hips L  -699 R  -671 | hipsSpine van  103 hold   98
+   f21 vanHipsZ    826 vanFootZ-hips L  -706 R  -730 | hipsSpine van  103 hold   97
+   f22 vanHipsZ    841 vanFootZ-hips L  -692 R  -737 | hipsSpine van  103 hold   88
+   f23 vanHipsZ    849 vanFootZ-hips L  -670 R  -718 | hipsSpine van  103 hold   70
+   f24 vanHipsZ    853 vanFootZ-hips L  -638 R  -716 | hipsSpine van  103 hold   58
+   f25 vanHipsZ    851 vanFootZ-hips L  -591 R  -741 | hipsSpine van  103 hold   53
+   f26 vanHipsZ    856 vanFootZ-hips L  -561 R  -776 | hipsSpine van  103 hold   47
+   f27 vanHipsZ    859 vanFootZ-hips L  -543 R  -773 | hipsSpine van  103 hold   51
+   f28 vanHipsZ    862 vanFootZ-hips L  -525 R  -774 | hipsSpine van  103 hold   64
+   f29 vanHipsZ    855 vanFootZ-hips L  -489 R  -776 | hipsSpine van  103 hold   50
+   f30 vanHipsZ    834 vanFootZ-hips L  -444 R  -755 | hipsSpine van  103 hold   58
+   f31 vanHipsZ    823 vanFootZ-hips L  -447 R  -739 | hipsSpine van  103 hold   93
+female jump_sprint: vanilla Hips Z range 143 mm; Hips->Spine length vanilla 86-86 mm, hold 25-147 mm
+   f18 vanHipsZ    912 vanFootZ-hips L  -766 R  -195 | hipsSpine van   86 hold   70
+   f19 vanHipsZ    933 vanFootZ-hips L  -822 R  -264 | hipsSpine van   86 hold   53
+   f20 vanHipsZ    961 vanFootZ-hips L  -863 R  -344 | hipsSpine van   86 hold   47
+   f21 vanHipsZ    989 vanFootZ-hips L  -874 R  -430 | hipsSpine van   86 hold   59
+   f22 vanHipsZ    926 vanFootZ-hips L  -814 R  -569 | hipsSpine van   86 hold   64
+   f23 vanHipsZ    903 vanFootZ-hips L  -783 R  -695 | hipsSpine van   86 hold   83
+   f24 vanHipsZ    888 vanFootZ-hips L  -745 R  -708 | hipsSpine van   86 hold   85
+   f25 vanHipsZ    873 vanFootZ-hips L  -667 R  -702 | hipsSpine van   86 hold   89
+   f26 vanHipsZ    858 vanFootZ-hips L  -560 R  -745 | hipsSpine van   86 hold   99
+   f27 vanHipsZ    846 vanFootZ-hips L  -444 R  -750 | hipsSpine van   86 hold  112
+   f28 vanHipsZ    858 vanFootZ-hips L  -332 R  -748 | hipsSpine van   86 hold   93
+   f29 vanHipsZ    869 vanFootZ-hips L  -282 R  -769 | hipsSpine van   86 hold   77
+   f30 vanHipsZ    892 vanFootZ-hips L  -360 R  -789 | hipsSpine van   86 hold   50
+   f31 vanHipsZ    915 vanFootZ-hips L  -473 R  -795 | hipsSpine van   86 hold   25
+   f32 vanHipsZ    932 vanFootZ-hips L  -523 R  -808 | hipsSpine van   86 hold   35
+   f33 vanHipsZ    949 vanFootZ-hips L  -583 R  -811 | hipsSpine van   86 hold   68
+   f34 vanHipsZ    965 vanFootZ-hips L  -693 R  -768 | hipsSpine van   86 hold   86
+   f35 vanHipsZ    981 vanFootZ-hips L  -809 R  -684 | hipsSpine van   86 hold  106
+   f36 vanHipsZ    964 vanFootZ-hips L  -839 R  -532 | hipsSpine van   86 hold  115
+   f37 vanHipsZ    947 vanFootZ-hips L  -844 R  -402 | hipsSpine van   86 hold  128
+   f38 vanHipsZ    932 vanFootZ-hips L  -816 R  -361 | hipsSpine van   86 hold  137
+   f39 vanHipsZ    917 vanFootZ-hips L  -796 R  -345 | hipsSpine van   86 hold  147
+female jump_0: vanilla Hips Z range 162 mm; Hips->Spine length vanilla 86-86 mm, hold 42-156 mm
+   f18 vanHipsZ    854 vanFootZ-hips L  -739 R  -509 | hipsSpine van   86 hold   96
+   f19 vanHipsZ    851 vanFootZ-hips L  -731 R  -615 | hipsSpine van   86 hold  102
+   f20 vanHipsZ    863 vanFootZ-hips L  -731 R  -702 | hipsSpine van   86 hold   99
+   f21 vanHipsZ    885 vanFootZ-hips L  -740 R  -756 | hipsSpine van   86 hold   93
+   f22 vanHipsZ    898 vanFootZ-hips L  -731 R  -761 | hipsSpine van   86 hold   83
+   f23 vanHipsZ    904 vanFootZ-hips L  -716 R  -740 | hipsSpine van   86 hold   65
+   f24 vanHipsZ    909 vanFootZ-hips L  -694 R  -738 | hipsSpine van   86 hold   52
+   f25 vanHipsZ    908 vanFootZ-hips L  -657 R  -765 | hipsSpine van   86 hold   46
+   f26 vanHipsZ    913 vanFootZ-hips L  -630 R  -802 | hipsSpine van   86 hold   42
+   f27 vanHipsZ    918 vanFootZ-hips L  -612 R  -801 | hipsSpine van   86 hold   45
+   f28 vanHipsZ    920 vanFootZ-hips L  -600 R  -799 | hipsSpine van   86 hold   60
+   f29 vanHipsZ    910 vanFootZ-hips L  -565 R  -801 | hipsSpine van   86 hold   54
+   f30 vanHipsZ    888 vanFootZ-hips L  -519 R  -780 | hipsSpine van   86 hold   74
+   f31 vanHipsZ    874 vanFootZ-hips L  -512 R  -763 | hipsSpine van   86 hold  108
+# Hips->Spine raw-hierarchy distance in hold sets (vanilla is constant): min-max mm
+ma fpp_walk_slow_0 56-114; fpp_jog_0 75-123; fpp_sprint_0 50-83; jump_sprint 31-153; jump_0 48-175; jump_90 23-175; jump_270 23-199; jump_idle 70-183; fall_jog 52-122
+wa fpp_walk_slow_0 61-146; fpp_jog_0 57-120; fpp_sprint_0 46-94; jump_sprint 24-147; jump_0 42-155; jump_90 7-163; jump_270 46-206; jump_idle 25-108; fall_jog 44-106
