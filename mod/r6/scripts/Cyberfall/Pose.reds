@@ -10,6 +10,7 @@ public enum CyberfallPoseSetting {
   Fall = 2,
   Step = 3,
   Glide = 4,
+  Orient = 5,
 }
 
 public class CfIkTarget {
@@ -146,6 +147,9 @@ public class CfPose {
   public let asserted: Bool;
   // True while the hover feature (HoverJumpData.state 1) is on for the graph; Release sends state 2, which exits it.
   public let sigOn: Bool;
+  public let orientOn: Bool = true;
+  public let axisT: Vector4;
+  public let axisN: Vector4;
   public let sigAdds: Int32;
   public let sampling: Bool;
   public let runTime: Float;
@@ -250,6 +254,11 @@ public class CfPose {
     };
     evt.request.weightPosition = 1.0;
     evt.request.weightOrientation = 0.0;
+    if this.mode == 4 && this.orientOn && (Equals(chain, n"ikLeftLeg") || Equals(chain, n"ikRightLeg")) {
+      // Sole toward the wall: toes along the run, the foot's up rolled 35 degrees from vertical toward the wall's normal.
+      evt.SetStaticOrientationTarget(Quaternion.BuildFromDirectionVector(new Vector4(this.axisT.X, this.axisT.Y, 0.0, 0.0), new Vector4(this.axisN.X * 0.5736, this.axisN.Y * 0.5736, 0.8192, 0.0)));
+      evt.request.weightOrientation = 1.0;
+    };
     evt.request.transitionIn = tIn;
     evt.request.transitionOut = tOut;
     evt.request.priority = -100;
@@ -352,6 +361,8 @@ public class CfPose {
     let stride: Float = CfStride(along, this.k);
     let duty: Float = CfDuty(stride, this.k);
     this.gait.phase = CfGaitAdvance(this.gait.phase, along * dt, stride);
+    this.axisT = t;
+    this.axisN = n;
     let lt: Vector4 = CfFootTarget(this.gait.left, this.gait.phase, stride, duty, p, n, t, f, gap, true, this.k);
     let rt: Vector4 = CfFootTarget(this.gait.right, this.gait.phase, stride, duty, p, n, t, f, gap, false, this.k);
     if this.mode == 3 {

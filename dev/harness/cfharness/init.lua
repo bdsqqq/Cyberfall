@@ -30,6 +30,7 @@ local function drain()
 end
 
 registerForEvent("onUpdate", function(dt)
+  if CF_TICK then pcall(CF_TICK, dt) end -- per-frame hook the experiments set from cmd.lua
   clock = clock + dt
   if clock < 0.25 then return end
   clock = 0.0

@@ -222,7 +222,7 @@ private final func CyberfallWallUpdate(timeDelta: Float, stateContext: ref<State
     let mode: Int32 = sys.NextPoseMode();
     pose.BeginRun(mode, sys.PoseSampling(mode));
     if sys.PoseLabelOn() {
-      CyberfallScreenLabel(scriptInterface.GetGame(), "CYBERFALL POSE " + (mode == 0 ? "A" : (mode == 1 ? "B" : (mode == 2 ? "C" : "D"))));
+      CyberfallScreenLabel(scriptInterface.GetGame(), "CYBERFALL POSE " + (mode == 0 ? "A" : (mode == 1 ? "B" : (mode == 2 ? "C" : (mode == 3 ? "D" : "E")))));
     };
     let wish: Vector4 = wall.input.Wish();
     CyberfallLog("run_start", "\"v_in\":" + CyberfallVec(velocity) + ",\"v_cmd\":" + CyberfallVec(wanted) + "," + CyberfallHost(stateContext, scriptInterface, timeDelta)
