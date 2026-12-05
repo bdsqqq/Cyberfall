@@ -63,3 +63,12 @@ less like a wallrun. The knee still pumps with C, as predicted (the solver's pol
 Self-test: 5539 pass, 0 fail in game with the corrected expectations.
 
 Untried: E5 (override `playerLocomotion` each frame to hold `Jump/fall`), foot orientation (weight 1).
+
+## session 4 Dec, later: hiding the legs works (judged from recorded frames, not by the player)
+
+The visible legs in first person are clothing garment meshes plus the first-person torso garment (`t0_000_pwa_fpp__torso`),
+not the skinned `thighs`/`calves`/`feet` first tried. Mode G (`Hide`) switches those off for the run and back on at every
+release (Tick backstop included). Judge: no legs visible for the whole run at 68 degrees pitch; no torso loss, hole or pop
+noticed at 25 and 45 degrees; pants and shoe snap off at entry and a knee returns about 0.2 s after exit. Hands intact.
+Not tested: weapon drawn, other outfits (other V body: `pma` names are in the filter but untested), vehicles, scenes.
+Graph levers (hover, Scene.tier, playerLocomotion override, IK priority, sink) did not stop the walk cycle.
