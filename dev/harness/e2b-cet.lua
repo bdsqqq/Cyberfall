@@ -18,7 +18,7 @@ PF2_HOOK = function(dt)
   if left <= 0 then PF2_HOOK = nil; return end
   local v = P:GetVelocity()
   if v.x * v.x + v.y * v.y > 0.25 then E2B_SKIP = E2B_SKIP + 1; return end
-  local f = NewObject('AnimFeature_PlayerMovement')
+  local f = AnimFeature_PlayerMovement.new()
   f:SetSpeed(speed)
   if vz then f:SetVerticalSpeed(vz) end
   if inair == 'float' then f.inAir = 1.0 elseif inair == 'bool' then f.inAir = true end
