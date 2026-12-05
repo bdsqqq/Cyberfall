@@ -11,7 +11,7 @@ local p = Game.GetPlayer(); if not p then error('no player') end
 if not PF2_COLS then error('prof2.lua not loaded') end
 local v = E3A_VALUE or 1.0
 if E3A_SHAM and v > 0 then PF2_MARK = true; return 'sham mark=true (no event)' end
-local e = NewObject('AnimWrapperWeightSetter'); e.key = CName.new('sickLocomotion'); e.value = v
+local e = AnimWrapperWeightSetter.new(); e.key = CName.new('sickLocomotion'); e.value = v
 p:QueueEvent(e)
 PF2_MARK = v > 0
 return 'sickLocomotion=' .. tostring(e.value) .. ' mark=' .. tostring(PF2_MARK)

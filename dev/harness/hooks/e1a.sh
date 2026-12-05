@@ -43,7 +43,7 @@ say() { printf '%s\n' "$*" | tee -a "$TXT"; }
 # Lua helpers prepended to every call: helper first, raw queued call when the build lacks it. E1A_PATH notes which ran.
 L="local p=Game.GetPlayer(); if not p then error('no player') end
 local function st(v) if not pcall(function() Game.CfThrState(p, v) end) then local a=NewObject('AnimFeature_AirThrusterData'); a.state=v; AnimationControllerComponent.ApplyFeature(p, CName.new('AirThrusterData'), a); E1A_PATH='raw' end end
-local function wr(on) if not pcall(function() Game.CfThrWrapper(p, on) end) then local e=NewObject('AnimWrapperWeightSetter'); e.key=CName.new('cyberfall_thr'); e.value=on and 1.0 or 0.0; p:QueueEvent(e); E1A_PATH='raw' end end
+local function wr(on) if not pcall(function() Game.CfThrWrapper(p, on) end) then local e=AnimWrapperWeightSetter.new(); e.key=CName.new('cyberfall_thr'); e.value=on and 1.0 or 0.0; p:QueueEvent(e); E1A_PATH='raw' end end
 local function ex() if not pcall(function() Game.CfThrusterExit(p) end) then AnimationControllerComponent.PushEvent(p, CName.new('StandEnter')); st(0); wr(false); E1A_PATH='raw' end end
 local function n() return tostring(PF2_N or -1) end"
 # act MARKS NAME 'lua body' -> runs the body, appends NAME=<rows so far> to MARKS (the body runs before the count is read)

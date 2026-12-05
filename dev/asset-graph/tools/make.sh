@@ -1,14 +1,16 @@
 #!/bin/sh
 # Cyberfall fallback D, offline build: vanilla player_locomotion.animgraph -> patched -> .archive -> unpack + re-read check.
 # usage: make.sh <scratch_dir> [raw_graph]
-#   raw_graph defaults to the build-26161058 extraction under /tmp/cyberfall-anim-data/raw.
+#   raw_graph defaults to the build-26161058 extraction under $CYBERFALL_ANIM_DATA/raw (default /tmp/cyberfall-anim-data).
+#   env: CYBERFALL_WK (wk.sh tool root), CYBERFALL_WK_SH (wk.sh path), CYBERFALL_ANIM_DATA.
 # output: <scratch>/run-<ts>/out/CyberfallWallrunGraph.archive (contains exactly
 #   base\gameplay\anim_graphs\player_locomotion.animgraph). nothing is installed.
 set -eu
 S="$1"; HERE="$(cd "$(dirname "$0")" && pwd)"
-RAW="${2:-/tmp/cyberfall-anim-data/raw/basegame_1_engine/base/gameplay/anim_graphs/player_locomotion.animgraph}"
 export CYBERFALL_WK="${CYBERFALL_WK:-/tmp/cyberfall-pose-v2-k7Qx2m/tools}"
-W=/tmp/cyberfall-pose-v2-k7Qx2m/tools-offline/wk.sh
+W="${CYBERFALL_WK_SH:-/tmp/cyberfall-pose-v2-k7Qx2m/tools-offline/wk.sh}"
+AD="${CYBERFALL_ANIM_DATA:-/tmp/cyberfall-anim-data}"
+RAW="${2:-$AD/raw/basegame_1_engine/base/gameplay/anim_graphs/player_locomotion.animgraph}"
 REL=base/gameplay/anim_graphs
 NAME=CyberfallWallrunGraph
 B="$S/run-$(date +%s)"

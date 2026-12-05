@@ -1,11 +1,13 @@
 #!/bin/sh
 # end-to-end offline build: vanilla json -> edited json -> cr2w -> .archive -> unpack + re-read check.
 # usage: make.sh <scratch_dir> <dest_dir>   (dest gets archive/pc/mod/CyberfallWallrunLegs.archive)
+# env: CYBERFALL_WK (wk.sh tool root), CYBERFALL_WK_SH (wk.sh path), CYBERFALL_ANIM_DATA (json at $CYBERFALL_ANIM_DATA/json) or CF_ANIM_JSON.
 set -eu
 S="$1"; D="$2"; HERE="$(cd "$(dirname "$0")" && pwd)"
 export CYBERFALL_WK="${CYBERFALL_WK:-/tmp/cyberfall-pose-v2-k7Qx2m/tools}"
-W=/tmp/cyberfall-pose-v2-k7Qx2m/tools-offline/wk.sh
-SRC="${CF_ANIM_JSON:-/tmp/cyberfall-anim-data/json}"
+W="${CYBERFALL_WK_SH:-/tmp/cyberfall-pose-v2-k7Qx2m/tools-offline/wk.sh}"
+AD="${CYBERFALL_ANIM_DATA:-/tmp/cyberfall-anim-data}"
+SRC="${CF_ANIM_JSON:-$AD/json}"
 run=$(date +%s); B="$S/run-$run"; mkdir -p "$B/json" "$B/cr2w" "$B/pack/CyberfallWallrunLegs/cyberfall/animations" "$B/out" "$B/reread"
 python3 -I "$HERE/build.py" "$SRC" "$B/json"
 "$W" convert d "$B/json" -o "$B/cr2w" -r '.*\.anims\.json$'

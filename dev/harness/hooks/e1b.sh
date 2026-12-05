@@ -37,7 +37,7 @@ SET="local s=Game.GetScriptableSystemsContainer():Get('CyberfallLocal.CyberfallL
 REL="local p=Game.GetPlayer(); if p then if not pcall(function() Game.CfThrusterRelease(p) end) then
   AnimationControllerComponent.PushEvent(p, CName.new('StandEnter'))
   local a=NewObject('AnimFeature_AirThrusterData'); a.state=0; AnimationControllerComponent.ApplyFeature(p, CName.new('AirThrusterData'), a)
-  local e=NewObject('AnimWrapperWeightSetter'); e.key=CName.new('cyberfall_thr'); e.value=0.0; p:QueueEvent(e) end end"
+  local e=AnimWrapperWeightSetter.new(); e.key=CName.new('cyberfall_thr'); e.value=0.0; p:QueueEvent(e) end end"
 PREV=$("$HERE/setpose.sh" --get) || die "cannot read the pose mode"
 # the build must know the mode before any input is sent
 "$HERE/lua.sh" "local v=Enum.new('CyberfallPoseSetting','Thruster'); if EnumInt(v) ~= 13 then error('no Thruster pose') end; return 'ok'" >/dev/null \

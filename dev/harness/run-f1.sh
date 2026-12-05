@@ -127,7 +127,7 @@ cleanup() {
   "$HERE/lua.sh" "CF_TICK=nil; PF2_HOOK=nil; PF2_MARK=false; return 'tick off'" >/dev/null 2>&1 \
     || { echo "run-f1: WARNING could not clear CF_TICK" >&2; ok=0; }
   "$HERE/lua.sh" "local p=Game.GetPlayer(); if not p then error('no player') end
-for _,k in ipairs({'sickLocomotion','cyberfall_thr'}) do local e=NewObject('AnimWrapperWeightSetter'); e.key=CName.new(k); e.value=0.0; p:QueueEvent(e) end
+for _,k in ipairs({'sickLocomotion','cyberfall_thr'}) do local e=AnimWrapperWeightSetter.new(); e.key=CName.new(k); e.value=0.0; p:QueueEvent(e) end
 return 'queued'" >/dev/null 2>&1 || { echo "run-f1: WARNING could not queue sickLocomotion/cyberfall_thr 0" >&2; ok=0; }
   "$HERE/lua.sh" "local p=Game.GetPlayer(); if not p then error('no player') end
 local a=NewObject('AnimFeature_AirThrusterData'); a.state=0; AnimationControllerComponent.ApplyFeature(p, CName.new('AirThrusterData'), a); return 'queued'" \
