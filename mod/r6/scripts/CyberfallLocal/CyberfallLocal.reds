@@ -53,6 +53,7 @@ public class CyberfallLocalSettings extends ScriptableSystem {
   @runtimeProperty("ModSettings.displayValues.Step", "C: slow glide")
   @runtimeProperty("ModSettings.displayValues.Glide", "D: skate (fixed feet)")
   @runtimeProperty("ModSettings.displayValues.Orient", "E: slow glide + foot angle")
+  @runtimeProperty("ModSettings.displayValues.Sink", "F: slow glide + gentle sink")
   public let poseMode: CyberfallPoseSetting = CyberfallPoseSetting.Cycle;
 
   @runtimeProperty("ModSettings.mod", "Cyberfall")

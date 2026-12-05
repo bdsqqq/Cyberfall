@@ -11,6 +11,7 @@ public enum CyberfallPoseSetting {
   Step = 3,
   Glide = 4,
   Orient = 5,
+  Sink = 6,
 }
 
 public class CfIkTarget {
@@ -254,7 +255,7 @@ public class CfPose {
     };
     evt.request.weightPosition = 1.0;
     evt.request.weightOrientation = 0.0;
-    if this.mode == 4 && this.orientOn && (Equals(chain, n"ikLeftLeg") || Equals(chain, n"ikRightLeg")) {
+    if (this.mode == 4) && this.orientOn && (Equals(chain, n"ikLeftLeg") || Equals(chain, n"ikRightLeg")) {
       // Sole toward the wall: toes along the run, the foot's up rolled 35 degrees from vertical toward the wall's normal.
       evt.SetStaticOrientationTarget(Quaternion.BuildFromDirectionVector(new Vector4(this.axisT.X, this.axisT.Y, 0.0, 0.0), new Vector4(this.axisN.X * 0.5736, this.axisN.Y * 0.5736, 0.8192, 0.0)));
       evt.request.weightOrientation = 1.0;

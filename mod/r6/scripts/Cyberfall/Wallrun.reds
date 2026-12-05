@@ -222,7 +222,7 @@ private final func CyberfallWallUpdate(timeDelta: Float, stateContext: ref<State
     let mode: Int32 = sys.NextPoseMode();
     pose.BeginRun(mode, sys.PoseSampling(mode));
     if sys.PoseLabelOn() {
-      CyberfallScreenLabel(scriptInterface.GetGame(), "CYBERFALL POSE " + (mode == 0 ? "A" : (mode == 1 ? "B" : (mode == 2 ? "C" : (mode == 3 ? "D" : "E")))));
+      CyberfallScreenLabel(scriptInterface.GetGame(), "CYBERFALL POSE " + (mode == 0 ? "A" : (mode == 1 ? "B" : (mode == 2 ? "C" : (mode == 3 ? "D" : (mode == 4 ? "E" : "F"))))));
     };
     let wish: Vector4 = wall.input.Wish();
     CyberfallLog("run_start", "\"v_in\":" + CyberfallVec(velocity) + ",\"v_cmd\":" + CyberfallVec(wanted) + "," + CyberfallHost(stateContext, scriptInterface, timeDelta)
@@ -258,7 +258,8 @@ private final func CyberfallWallUpdate(timeDelta: Float, stateContext: ref<State
   };
   CyberfallApplyImpulse(stateContext, wanted - velocity);
   if running {
-    this.CyberfallGravityOff(stateContext);
+    // Mode F (5): a gentle sink instead of none. The graph holds its calm fall pose only while V sinks faster than 1 m/s.
+    this.CyberfallGravityOff(stateContext, pose.mode == 5 ? sys.SinkGravity() : 0.0);
   } else {
     this.CyberfallRestoreGravity(stateContext, scriptInterface);
   };
@@ -340,11 +341,11 @@ private final func CyberfallGroundClear(scriptInterface: ref<StateGameScriptInte
 }
 
 @addMethod(LocomotionAirEvents)
-private final func CyberfallGravityOff(stateContext: ref<StateContext>) -> Void {
+private final func CyberfallGravityOff(stateContext: ref<StateContext>, gravity: Float) -> Void {
   let params: ref<LocomotionParameters> = new LocomotionParameters();
   this.GetStateDefaultLocomotionParameters(params);
-  params.SetUpwardsGravity(0.0);
-  params.SetDownwardsGravity(0.0);
+  params.SetUpwardsGravity(gravity);
+  params.SetDownwardsGravity(gravity);
   stateContext.SetTemporaryScriptableParameter(n"locomotionParameters", params, true);
   this.m_cyberfallGravityOff = true;
 }

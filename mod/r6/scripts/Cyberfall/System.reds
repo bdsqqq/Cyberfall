@@ -43,6 +43,7 @@ public class CyberfallSystem extends ScriptableSystem {
       ArrayPush(this.modeRuns, 0);
       ArrayPush(this.modeRuns, 0);
       ArrayPush(this.modeRuns, 0);
+      ArrayPush(this.modeRuns, 0);
       this.sensor = new CfSensorStats();
       this.wall = new CfWall();
       this.wall.Init(CyberfallDefaultK());
@@ -87,7 +88,7 @@ public class CyberfallSystem extends ScriptableSystem {
     let mode: Int32 = 0;
     if Equals(this.poseSetting, CyberfallPoseSetting.Cycle) {
       let block: Int32 = this.runIndex / 6;
-      mode = block - (block / 5) * 5;
+      mode = block - (block / 6) * 6;
     } else {
       if Equals(this.poseSetting, CyberfallPoseSetting.Fall) {
         mode = 1;
@@ -101,6 +102,9 @@ public class CyberfallSystem extends ScriptableSystem {
       if Equals(this.poseSetting, CyberfallPoseSetting.Orient) {
         mode = 4;
       };
+      if Equals(this.poseSetting, CyberfallPoseSetting.Sink) {
+        mode = 5;
+      };
     };
     this.runIndex += 1;
     return mode;
@@ -110,6 +114,11 @@ public class CyberfallSystem extends ScriptableSystem {
   public final func PoseSampling(mode: Int32) -> Bool {
     this.modeRuns[mode] = this.modeRuns[mode] + 1;
     return this.modeRuns[mode] <= 3;
+  }
+
+  // Test knob: the gravity of the sink mode, negative m/s2. Read from Cyberfall.sinkGravity, default -3.
+  public final func SinkGravity() -> Float {
+    return TweakDBInterface.GetFloat(t"Cyberfall.sinkGravity", -3.0);
   }
 
   public final func PoseLabelOn() -> Bool {

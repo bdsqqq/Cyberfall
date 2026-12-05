@@ -1,2 +1,4 @@
-# DEV ONLY (test rig on z2e). Makes CFEV lines flush to the CET log as they happen.
+# DEV ONLY (test rig on z2e). Makes CFEV lines available to the rig's CET mod, and defines the sink-mode gravity so the
+# rig can change it live with TweakDB:SetFlat.
 Cyberfall.liveLog: true
+Cyberfall.sinkGravity: -3.0
