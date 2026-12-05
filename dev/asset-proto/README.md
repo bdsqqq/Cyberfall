@@ -28,7 +28,7 @@ for a still lower body while a wrapper is set. The point is to stop the walk cyc
 - `archive/pc/mod/CyberfallWallrunLegs.archive.xl`: `animations:` entries on `root` of `player_{ma,wa}_fpp.ent` and the
   `_ep1` entities, priority 127 (vanilla locomotion is 200, variant sets 128), gated by `vars: [cyberfall_wallrun]` or
   `[cyberfall_wallrun_legs]`.
-- `WrapperToggle.reds`: the original toggle (`AnimWrapperWeightSetter`, as in UTPP `utpp_body.reds` L46–61). **Superseded:**
+- `WrapperToggle.reds.txt`: the original toggle (`AnimWrapperWeightSetter`, as in UTPP `utpp_body.reds` L46–61). **Superseded:**
   the mod now has it (`Pose.reds`: `CfWallrunLegsWrapper`, `CfWallrunLegsOnlyWrapper`) and wires it in through the `Clip*`
   pose modes (below). Do not copy this file into `r6/scripts`; its global names would collide.
 - `tools/`: rebuild with `tools/make.sh <scratch> dev/asset-proto` (needs `/tmp/cyberfall-anim-data/json` and the
@@ -79,10 +79,11 @@ states, the Tick backstop, the delayed flush, a pose-mode change):
 | `ClipHold` | 11 | no wrapper; the graph's `slide` float held at 1 from jump entry (`JumpEvents.OnEnter`), refreshed every air frame, cleared on run end or any release; gives up after 1.0 s of flight with no run. Script-only comparison |
 
 1. Build and install the mod as usual. Copy `CyberfallWallrunLegs.archive` (rebuild with `tools/make.sh`, not committed) and
-   `.archive.xl` to `<game>/archive/pc/mod/`. Do **not** copy `WrapperToggle.reds`. Launch; check the ArchiveXL log has no
+   `.archive.xl` to `<game>/archive/pc/mod/`. Do **not** copy `WrapperToggle.reds.txt`. Launch; check the ArchiveXL log has no
    error for `CyberfallWallrunLegs`.
-2. **Ground positive control:** stand V on open flat ground, then `cd /tmp/cf-harness; ./clip-ground.sh` (and
-   `./clip-ground.sh cyberfall_wallrun_legs`). It sets the wrapper from Lua (no Cyberfall run involved), jogs and sprints looking
+2. **Ground positive control:** run `dev/harness/stage.sh` once, stand V on open flat ground, then `dev/harness/clip-ground.sh`
+   (and `dev/harness/clip-ground.sh cyberfall_wallrun_legs`). Both wrappers are cleared at entry and on any exit or interrupt;
+   `dev/harness/wrapper-off.sh` is the manual one-shot clear. It sets the wrapper from Lua (no Cyberfall run involved), jogs and sprints looking
    down 70 degrees with the wrapper off and on, profiles every frame (`prof-ground.lua`) and records each. By hand instead:
    CET `Game.CfWallrunLegsWrapper(Game.GetPlayer(), true)` / `false`. Pass: with the wrapper on the legs hold a bent-knee stance
    and the hips don't bob (prof-sum hips_p2p, foot ranges far below "off"); arms and weapon sway as usual. If nothing changes,
@@ -92,11 +93,17 @@ states, the Tick backstop, the delayed flush, a pose-mode change):
 4. **Wall A/B:** at the test wall, `./clip-test.sh` (default modes `Off Glide Clip ClipLegs ClipIK ClipHold`). Per mode: one
    profiled run at level pitch (`prof-<mode>.csv`, the same `place.sh 6 0.9 -12` + keystrokes as the 5 Dec profile loop), one
    recorded run at -70 degrees (`clip-<mode>.mp4`, also profiled as `prof-<mode>-p70.csv`), cfev logs, then a `prof-sum.py`
-   table. PASS needs hips p2p < 0.03 m, each foot rel. hips range < 0.10 m and foot axis Z range < 0.5 (after the first 0.10 s);
-   runs under 0.8 s are marked SHORT and don't count. Off/Glide are the baselines (0.144 m hips, see docs/pose.md). Repeat at
-   least 3 times per mode, both wall sides (`place.sh` theta/side), per docs/method.md.
-5. Check armed and unarmed, both body types, kick and forced exits. Confirm the wrapper is back at 0 (walk on the ground
-   afterwards; `pose_leak` lines mean the Tick backstop had to clear it).
+   table. Clip/ClipIK/ClipHold (and Glide, judged on the same thresholds) PASS with hips p2p < 0.03 m, each foot rel. hips range
+   < 0.10 m and foot axis Z range < 0.5 (after the first 0.10 s); ClipLegs is judged on the foot ranges only (its hips bob by
+   design); Off is BASE (0.144 m hips, see docs/pose.md). Under 0.8 s measured is SHORT: inconclusive, exit 3, not a FAIL.
+   Events per run come from `cfev.sh` marker slices, not `drain.sh`. Repeat at least 3 times per mode, both wall sides
+   (`place.sh` theta/side), per docs/method.md.
+5. Check armed and unarmed, both body types, kick and forced exits. After each run `clip-test.sh` reads
+   `Game.CfWallrunWrapperState` and warns (exit 4) unless both keys were last queued at 0, nothing is owned and no hold is up;
+   `pose_leak` lines mean the Tick backstop had to clear something. Limit: that readback tracks what Cyberfall queued, not the
+   engine's weight, so also walk on the ground afterwards and look. A pose-mode change mid-run ends that run's pose (mode 0,
+   `"invalidated":true` in run_end) instead of re-arming the old mode; both keys are also zeroed on player attach, on the first
+   locomotion frame of a session, and whenever the wallrun is disabled or the pose mode changes.
 6. Anatomy: the held stance is fall_loop frame 0. The interior knee angle is 139/131° (male L/R) and 144/140° (female), so flexion
    is about 41/49° and 36/40°, inside the 0–135° gate on paper. Thighs are pitched about 20° forward. Measure the stance in game anyway.
 7. Restore the saves (`restore-saves.sh`, game closed).

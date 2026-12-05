@@ -117,4 +117,3 @@ wall hand (position only) and release like the others, plus a delayed second cle
 
 Without `CyberfallWallrunLegs.archive` installed, 8 and 9 behave like `Hide` minus the hiding (hand only) and 10 like `Glide`.
 Harness: `dev/harness/clip-test.sh` (wall A/B, profiles + 70 degree video), `clip-ground.sh` (ground control), `prof-sum.py`.
-

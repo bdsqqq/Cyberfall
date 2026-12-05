@@ -30,7 +30,10 @@ local function drain()
 end
 
 registerForEvent("onUpdate", function(dt)
-  if CF_TICK then pcall(CF_TICK, dt) end -- per-frame hook the experiments set from cmd.lua
+  if CF_TICK then -- per-frame hook the experiments set from cmd.lua; errors are counted (CF_TICK_ERR, CF_TICK_ERR1), not hidden
+    local ok, err = pcall(CF_TICK, dt)
+    if not ok then CF_TICK_ERR = (CF_TICK_ERR or 0) + 1; CF_TICK_ERR1 = CF_TICK_ERR1 or tostring(err) end
+  end
   clock = clock + dt
   if clock < 0.25 then return end
   clock = 0.0

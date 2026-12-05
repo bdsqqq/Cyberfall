@@ -223,6 +223,17 @@ public func CyberfallSelfTest() -> String {
   let accel: Vector4 = CfRunVelocity(CfV(1.0, 0.0, 0.0), CfV(0.0, 1.0, 0.0), 0.0, 1.0 / 60.0, CfV(-1.0, 0.0, 0.0), tk);
   t.Check("turnBrake", brake.X, 5.2510, 0.002);
   t.Check("turnAccel", accel.X, 0.3945, 0.002);
+  // A pose-mode change mid-run (CfPose.Invalidate) leaves the run pose-free: RunFrame/BeginClip must not re-arm the old Clip
+  // wrapper; the next BeginRun takes the new mode. No player here, so only the bookkeeping is checked.
+  let ip: ref<CfPose> = new CfPose();
+  ip.Init();
+  ip.BeginRun(8, false);
+  ip.Invalidate(null);
+  ip.BeginClip(null, null);
+  t.Check("invalidMode", Cast<Float>(ip.mode), 0.0, 0.1);
+  t.Check("invalidNoRearm", ip.wrapperOn ? 1.0 : 0.0, 0.0, 0.1);
+  ip.BeginRun(9, false);
+  t.Check("invalidCleared", ip.invalidated ? 1.0 : 0.0, 0.0, 0.1);
 
   return "\"pass\":" + IntToString(t.pass) + ",\"fail\":" + IntToString(t.fail) + ",\"first_fail\":\"" + t.first + "\"";
 }

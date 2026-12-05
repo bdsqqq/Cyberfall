@@ -6,7 +6,7 @@ male jump_270 32 frames: fpp_jump_down@8+7 fpp_jump_up@0+8 fpp_land_main@15+5 fp
 male jump_idle 101 frames: fpp_jump_down@12+7 fpp_jump_up@0+12 fpp_land_main@19+8 fpp_land_secondary@27+73
 male fall_jog 22 frames: fpp_jump_down@5+7 fpp_jump_up@0+5 fpp_land_main@12+5 fpp_land_secondary@17+4
 male jump_idle_climb_fail 67 frames: fpp_jump_down@14+5 fpp_jump_up@0+14 fpp_land_main@19+11 fpp_land_secondary@30+36
-female jump_sprint 40 frames: 
+female jump_sprint 40 frames:
 female jump_0 32 frames: fpp_jump_down@8+7 fpp_jump_up@0+8 fpp_land_main@15+5 fpp_land_secondary@20+11
 female jump_90 32 frames: fpp_jump_down@8+7 fpp_jump_up@0+8 fpp_land_main@15+5 fpp_land_secondary@20+11
 female jump_180 29 frames: fpp_jump_down@8+7 fpp_jump_up@0+8 fpp_land_main@15+5 fpp_land_secondary@20+8

@@ -84,6 +84,18 @@ public class CyberfallSystem extends ScriptableSystem {
     return out;
   }
 
+  // Player attach (new game, load, reattach): zero both wrapper keys outside any run, whatever set them before. CfPose.Tick
+  // does it again on the first locomotion frame of the session, in case the player was not ready here.
+  private final func OnPlayerAttach(request: ref<PlayerAttachRequest>) -> Void {
+    this.Ensure();
+    let player: ref<PlayerPuppet> = request.owner as PlayerPuppet;
+    if !IsDefined(player) || this.wall.Running() {
+      return;
+    };
+    this.pose.Release(player);
+    this.pose.ZeroWrappers(player);
+  }
+
   public final func Pose() -> ref<CfPose> {
     this.Ensure();
     return this.pose;
@@ -190,9 +202,17 @@ public class CyberfallSystem extends ScriptableSystem {
     if !wallEnabled {
       this.wall.Reset();
     };
-    // Wall off, or a new pose mode: release the pose, so a wrapper or held float of the old mode never outlives it.
+    // Wall off, or a new pose mode: release the pose, so a wrapper or held float of the old mode never outlives it. A run
+    // still going (mode-only change) continues pose-free until the next run start (CfPose.Invalidate), so the old mode
+    // can't re-arm. Both wrapper keys are zeroed unconditionally either way, whether or not this run set one.
+    let player: ref<PlayerPuppet> = GetPlayer(this.GetGameInstance());
     if !wallEnabled || poseChanged {
-      this.pose.Release(GetPlayer(this.GetGameInstance()));
+      if this.wall.Running() {
+        this.pose.Invalidate(player);
+      } else {
+        this.pose.Release(player);
+      };
+      this.pose.ZeroWrappers(player);
     };
     CyberfallLog("settings", "\"wall\":" + (wallEnabled ? "true" : "false") + ",\"needs_perk\":" + (needsPerk ? "true" : "false")
       + ",\"speed\":" + CyberfallF(speed) + ",\"tilt\":" + CyberfallF(tilt) + ",\"slide\":" + (slideEnabled ? "true" : "false")

@@ -62,6 +62,10 @@ public func CfWallrunWrapperSet(player: ref<PlayerPuppet>, key: CName, value: Fl
   evt.key = key;
   evt.value = value;
   player.QueueEvent(evt);
+  let sys: ref<CyberfallSystem> = CyberfallSystem.Get(player.GetGame());
+  if IsDefined(sys) {
+    sys.Pose().NoteWrapper(key, value);
+  };
 }
 
 // Both wrappers to 0. Clearing an already-clear wrapper is harmless.
@@ -77,6 +81,20 @@ public func CfWallrunLegsWrapper(player: ref<PlayerPuppet>, on: Bool) -> Void {
   } else {
     CfWallrunWrapperClearAll(player);
   };
+}
+
+// CET console / harness readback: Game.CfWallrunWrapperState(Game.GetPlayer()). The last value Cyberfall QUEUED for each
+// wrapper key (through CfWallrunWrapperSet; raw Lua AnimWrapperWeightSetter events bypass it), plus CfPose's own flags.
+// Not the engine's weight: there is no script getter for that, so a lost or overridden event does not show here.
+public func CfWallrunWrapperState(player: ref<PlayerPuppet>) -> String {
+  if !IsDefined(player) {
+    return "no player";
+  };
+  let sys: ref<CyberfallSystem> = CyberfallSystem.Get(player.GetGame());
+  if !IsDefined(sys) {
+    return "no system";
+  };
+  return sys.Pose().WrapperState();
 }
 
 // Same for the legs-only variant: Game.CfWallrunLegsOnlyWrapper(Game.GetPlayer(), true).
@@ -262,6 +280,18 @@ public class CfPose {
   public let holdAir: Float;
   public let holdLastFrame: Int32;
   public let holdSI: ref<StateGameScriptInterface>;
+  // A zero write of the slide float that could not be delivered (no interface, or the call failed): retried through the next
+  // current interface (KeepHold, StartHold, RetryHoldZero from the ground update).
+  public let holdZeroPending: Bool;
+  // The last value queued for each wrapper key by CfWallrunWrapperSet (any caller), for the readback. Not the engine's weight.
+  public let wrapperQueued: Float;
+  public let wrapperLegsQueued: Float;
+  // Set when the pose setting changed during a run: the run keeps going with mode 0 (no pose) until the next BeginRun, so
+  // RunFrame cannot re-arm the old mode's wrapper. Logged in the run_end summary.
+  public let invalidated: Bool;
+  // Both wrapper keys are zeroed once per CfPose (a new session builds a new CyberfallSystem) on the first Tick with a player,
+  // and on player attach (CyberfallSystem.OnPlayerAttach), whether or not Cyberfall set them.
+  public let sessionCleared: Bool;
   public let legMeshes: array<ref<IComponent>>;
   public let orientOn: Bool = true;
   public let axisT: Vector4;
@@ -314,6 +344,7 @@ public class CfPose {
 
   public final func BeginRun(mode: Int32, sampling: Bool) -> Void {
     this.mode = mode;
+    this.invalidated = false;
     this.k = mode >= 2 ? CfSlowPoseK() : CfDefaultPoseK();
     this.sampling = sampling;
     this.gait.Reset();
@@ -487,7 +518,7 @@ public class CfPose {
   public final func RunFrame(player: ref<PlayerPuppet>, scriptInterface: ref<StateGameScriptInterface>, p: Vector4, n: Vector4, t: Vector4, f: Vector4, gap: Float, along: Float, dt: Float, handsFree: Bool) -> Void {
     this.lastRunFrame = this.frame;
     this.dist += AbsF(along) * dt;
-    if this.mode >= 8 && this.mode <= 10 && !this.wrapperOn {
+    if this.mode >= 8 && this.mode <= 10 && !this.wrapperOn && !this.invalidated {
       // An air-state change mid-run (jump -> fall) goes through OnExit's release, which clears the wrapper: set it again.
       this.BeginClip(player, scriptInterface);
     };
@@ -728,6 +759,9 @@ public class CfPose {
   // Modes 8-10: set the run's anim wrapper. Mode 11: start the slide-float hold if the jump did not (a run entered from a
   // fall or a double jump). Called right after BeginRun, at wall contact.
   public final func BeginClip(player: ref<PlayerPuppet>, scriptInterface: ref<StateGameScriptInterface>) -> Void {
+    if this.invalidated {
+      return;
+    };
     if this.mode == 11 && !this.holdOn {
       this.StartHold(scriptInterface);
     };
@@ -754,6 +788,7 @@ public class CfPose {
     if !IsDefined(scriptInterface) {
       return;
     };
+    this.holdZeroPending = false;
     this.holdOn = true;
     this.holdRan = false;
     this.holdAir = 0.0;
@@ -768,13 +803,15 @@ public class CfPose {
   // gives up after 1.0 s of flight (a jump that found no wall); once a run started, run end releases it.
   public final func KeepHold(scriptInterface: ref<StateGameScriptInterface>, dt: Float, running: Bool) -> Void {
     if !this.holdOn {
+      this.RetryHoldZero(scriptInterface);
       return;
     };
     if running {
       this.holdRan = true;
     } else {
       this.holdAir += dt;
-      if !this.holdRan && this.holdAir > 1.0 {
+      // A run existed and is over (whatever ended it): the hold ends with it. The 1.0 s timeout is for a jump with no run.
+      if this.holdRan || this.holdAir > 1.0 {
         this.EndHold(scriptInterface);
         return;
       };
@@ -790,11 +827,61 @@ public class CfPose {
       return;
     };
     this.holdOn = false;
+    this.holdRan = false;
     let si: ref<StateGameScriptInterface> = IsDefined(scriptInterface) ? scriptInterface : this.holdSI;
-    if IsDefined(si) {
-      si.SetAnimationParameterFloat(n"slide", 0.0);
+    this.holdZeroPending = !IsDefined(si) || !si.SetAnimationParameterFloat(n"slide", 0.0);
+    if this.holdZeroPending && IsDefined(scriptInterface) && IsDefined(this.holdSI) && this.holdSI != scriptInterface {
+      // The given interface refused it: try the retained one once before deferring.
+      this.holdZeroPending = !this.holdSI.SetAnimationParameterFloat(n"slide", 0.0);
+    };
+    if this.holdZeroPending {
+      this.Fail("SetAnimationParameterFloat:slide(hold zero)");
     };
     this.holdSI = null;
+  }
+
+  // A deferred zero of the slide float, through a current interface. Called from air frames (KeepHold) and the ground update.
+  public final func RetryHoldZero(scriptInterface: ref<StateGameScriptInterface>) -> Void {
+    if !this.holdZeroPending || this.holdOn || !IsDefined(scriptInterface) {
+      return;
+    };
+    this.holdZeroPending = !scriptInterface.SetAnimationParameterFloat(n"slide", 0.0);
+  }
+
+  // The pose setting changed: release everything and keep the rest of a still-running run pose-free (mode 0) until the next
+  // BeginRun, so the old mode can't re-arm its wrapper or hold. Both wrapper keys are zeroed whatever CfPose thinks it owns.
+  public final func Invalidate(player: ref<PlayerPuppet>) -> Void {
+    this.Release(player);
+    CfWallrunWrapperClearAll(player);
+    this.mode = 0;
+    this.invalidated = true;
+  }
+
+  // Unconditional zero of both wrapper keys outside a run (session start, player attach, Cyberfall disabled). Leaves the IK
+  // and hold bookkeeping to Release.
+  public final func ZeroWrappers(player: ref<PlayerPuppet>) -> Void {
+    if !IsDefined(player) {
+      return;
+    };
+    CfWallrunWrapperClearAll(player);
+    this.wrapperOn = false;
+    this.sessionCleared = true;
+  }
+
+  public final func NoteWrapper(key: CName, value: Float) -> Void {
+    if Equals(key, n"cyberfall_wallrun") {
+      this.wrapperQueued = value;
+    };
+    if Equals(key, n"cyberfall_wallrun_legs") {
+      this.wrapperLegsQueued = value;
+    };
+  }
+
+  // One line for the harness: "wallrun=<q> legs=<q> owned=<b> hold=<b> zero_pending=<b> mode=<n> invalidated=<b>".
+  public final func WrapperState() -> String {
+    return "wallrun=" + CyberfallF(this.wrapperQueued) + " legs=" + CyberfallF(this.wrapperLegsQueued) + " owned=" + (this.wrapperOn ? "true" : "false")
+      + " hold=" + (this.holdOn ? "true" : "false") + " zero_pending=" + (this.holdZeroPending ? "true" : "false")
+      + " mode=" + IntToString(this.mode) + " invalidated=" + (this.invalidated ? "true" : "false");
   }
 
   // Take every target off. Safe to call at any time, from any state.
@@ -867,6 +954,9 @@ public class CfPose {
     let leaked: Int32 = 0;
     let keep: array<ref<CfIkTarget>>;
     this.frame += 1;
+    if !this.sessionCleared && !running && IsDefined(player) {
+      this.ZeroWrappers(player);
+    };
     for target in this.pending {
       if this.frame - target.bornFrame >= 2 {
         this.Remove(player, target);
@@ -918,7 +1008,7 @@ public class CfPose {
       i += 1;
     };
     let lateSpan: Float = MaxF(this.runTime * 0.3333, 0.05);
-    let s: String = "{\"mode\":" + IntToString(this.mode) + ",\"adds\":" + IntToString(this.adds) + ",\"removes\":" + IntToString(this.removes)
+    let s: String = "{\"mode\":" + IntToString(this.mode) + ",\"invalidated\":" + (this.invalidated ? "true" : "false") + ",\"adds\":" + IntToString(this.adds) + ",\"removes\":" + IntToString(this.removes)
       + ",\"deferred\":" + IntToString(this.deferred) + ",\"live\":" + IntToString(this.Live()) + ",\"steps\":" + IntToString(this.gait.steps)
       + ",\"dist\":" + CyberfallF(this.dist) + ",\"hand_frames\":" + IntToString(this.handFrames) + ",\"hand_side\":" + IntToString(this.handSide)
       + ",\"feet_frames\":" + IntToString(this.feetFrames) + ",\"api_fail\":" + IntToString(this.apiFails) + ",\"sig_adds\":" + IntToString(this.sigAdds)

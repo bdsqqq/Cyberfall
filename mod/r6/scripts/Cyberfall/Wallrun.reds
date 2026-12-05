@@ -180,9 +180,13 @@ private final func CyberfallWallUpdate(timeDelta: Float, stateContext: ref<State
       wall.Reset();
       this.CyberfallRestoreGravity(stateContext, scriptInterface);
       CyberfallLevelCamera(scriptInterface);
+      // This frame ended an active run: full release, the ClipHold float included (through this frame's interface).
+      sys.Pose().EndHold(scriptInterface);
+      sys.Pose().Release(scriptInterface.executionOwner as PlayerPuppet);
+      return;
     };
-    // A ClipHold float may outlive this frame (the first jump frames can still touch the ground); it is refreshed while the
-    // state stays a wallrun air state and Cyberfall may run, and ended by a ground state, Tick, or its 1.0 s timeout.
+    // No run yet: a ClipHold float may outlive this frame (the first jump frames can still touch the ground); it is refreshed
+    // while the state stays a wallrun air state and Cyberfall may run, and ended by a ground state, Tick, or its 1.0 s timeout.
     sys.Pose().ReleaseKeepHold(scriptInterface.executionOwner as PlayerPuppet);
     if CyberfallIsWallrunAirState(state) && sys.MayWallrun(scriptInterface) {
       sys.Pose().KeepHold(scriptInterface, timeDelta, false);

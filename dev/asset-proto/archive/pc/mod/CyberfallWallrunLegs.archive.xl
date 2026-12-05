@@ -1,6 +1,7 @@
 # Cyberfall wallrun legs (dev prototype, not shipped). Two gated animsets on the player's root animated component, both
-# body types, base + EP1 entities. Each set holds the 27 Ground first-person gait clips under their vanilla names
-# (fpp_walk_slow_*, fpp_walk_fast_*, fpp_jog_*, fpp_sprint_0/left/right); same durations, frame counts and events as
+# body types, base + EP1 entities. Each set holds 35 first-person clips under their vanilla names: the 27 Ground gait clips
+# (fpp_walk_slow_*, fpp_walk_fast_*, fpp_jog_*, fpp_sprint_0/left/right) and 8 Jump-state clips (jump_sprint, jump_0/90/180/270,
+# jump_idle, fall_jog, jump_idle_climb_fail; tools/build.py GAIT + JUMP); same durations, frame counts and events as
 # vanilla, every arm/hand/spine/camera key copied unchanged; only the lower body is replaced by frame 0 of fall_loop.
 #   cyberfall_wallrun       -> cf_wallrun_hold_*: legs, leg IK controls and hips held still (upper body re-parented so it
 #                              matches vanilla in model space).

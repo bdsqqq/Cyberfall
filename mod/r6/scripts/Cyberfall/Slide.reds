@@ -86,6 +86,7 @@ public func OnUpdate(timeDelta: Float, stateContext: ref<StateContext>, scriptIn
   wrappedMethod(timeDelta, stateContext, scriptInterface);
   let poseSys: ref<CyberfallSystem> = CyberfallSystem.Get(scriptInterface.GetGame());
   let leaked: Int32 = poseSys.Pose().Tick(scriptInterface.executionOwner as PlayerPuppet, poseSys.Wall().Running());
+  poseSys.Pose().RetryHoldZero(scriptInterface);
   if leaked > 0 {
     CyberfallLog("pose_leak", "\"live\":" + IntToString(leaked) + ",\"state\":\"" + NameToString(stateContext.GetStateMachineCurrentState(n"Locomotion")) + "\"");
   };
