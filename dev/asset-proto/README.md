@@ -143,3 +143,10 @@ ArchiveXL passes `priority` straight into `animAnimSetupEntry.priority` and push
 (`src/App/Extensions/Animation/Extension.cpp`, `OnInitializeAnimations`); it does not interpret it. UTPP's author reports the
 priority-199 security-cam set winning over the 200 locomotion set in game, and vanilla's own wrapper-gated variants sit at 128
 under the 200 base, so lower wins and 127 is right. Evidence is a third party's observation (an AI-assisted repo), not ours.
+
+## toggle precedent in vanilla (5 Dec)
+
+Vanilla queues the same event on the player for vehicle passenger poses: `new AnimWrapperWeightSetter()` with `key` = the animset
+override name and `value` = weight, then `passenger.QueueEvent(evt)` (decompile: `SetAnimsetOverrideForPassenger`, and the
+`AnimationControllerComponent.SetAnimWrapperWeight` helper at ~57723 which does the same on any GameObject). So the toggle path
+and target are the game's own; what is still unproven is that OUR set binds to the wrapper name on the player's root component.
