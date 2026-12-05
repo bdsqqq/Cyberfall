@@ -5,3 +5,9 @@ Cyberfall.sinkGravity: -3.0
 Cyberfall.forceHands: true
 Cyberfall.handFlip: false
 Cyberfall.handVariant: 0
+# f1 H2 writer probe (mod/r6/scripts/Cyberfall/LocoProbe.reds): 0 off, 1-5 select the playerLocomotion writer. Change live with
+# TweakDB:SetFlat("Cyberfall.locoWriter", N) (dev/harness/e2b-N.lua). locoSetVz adds SetVerticalSpeed(locoVz) to each write.
+Cyberfall.locoWriter: 0
+Cyberfall.locoSpeed: 6.0
+Cyberfall.locoSetVz: false
+Cyberfall.locoVz: -3.0

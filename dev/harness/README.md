@@ -17,6 +17,12 @@ Drives the real game with nobody at the machine. DEV ONLY, never part of the mod
   `prof-ground.lua` (every frame) profile hips and feet; `prof-get.sh OUT.csv` stops the profiler, saves the frames and prints
   `frames= n_err= miss=` plus the first sampler error. `prof-sum.py` (python3 -I) judges them per mode (see its docstring; exit
   0 pass, 1 FAIL, 3 SHORT/no data, 2 usage). `clip-test.sh` / `clip-ground.sh` run the asset-route A/B (dev/asset-proto/README.md).
+- f1 session (`/tmp/cf-research/f1/plan.md`): `prof2.lua` logs every frame (not only `Running()`; `running`/`air`/`mark` flag
+  columns, hips relative to the player origin, hip-to-foot distance, knee flexion, foot axis) and `prof2-sum.py` judges it
+  (`--judge still|moving|switch|sprint|base`, windows 0.30-0.60 s / >0.60 s after run start plus air-only; same exit codes as
+  `prof-sum.py`). `e2a.lua`, `e2b-N.lua` (redscript writer N via the dev flat `Cyberfall.locoWriter`, `LocoProbe.reds`),
+  `e2b-cet.lua` and `e3a.lua` are the single experiments; `run-f1.sh` runs them all in order with a results table and a
+  cleanup trap (wrappers, `locoWriter` 0, pose, Speed %). E1a/E1b call hooks under `$F1_HOOKS` and skip without them.
 - `wrapper-off.sh` clears both asset-route wrappers unconditionally and prints the readback. The readback
   (`Game.CfWallrunWrapperState(Game.GetPlayer())`) is the last value Cyberfall *queued* per key plus CfPose's flags, not the
   engine's wrapper weight (no script getter exists), and raw Lua `AnimWrapperWeightSetter` events bypass it.
