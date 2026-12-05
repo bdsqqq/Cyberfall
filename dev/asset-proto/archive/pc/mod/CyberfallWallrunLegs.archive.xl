@@ -1,0 +1,39 @@
+# Cyberfall wallrun legs (dev prototype, not shipped). Two gated animsets on the player's root animated component, both
+# body types, base + EP1 entities. Each set holds the 27 Ground first-person gait clips under their vanilla names
+# (fpp_walk_slow_*, fpp_walk_fast_*, fpp_jog_*, fpp_sprint_0/left/right); same durations, frame counts and events as
+# vanilla, every arm/hand/spine/camera key copied unchanged; only the lower body is replaced by frame 0 of fall_loop.
+#   cyberfall_wallrun       -> cf_wallrun_hold_*: legs, leg IK controls and hips held still (upper body re-parented so it
+#                              matches vanilla in model space).
+#   cyberfall_wallrun_legs  -> cf_wallrun_legs_*: legs and leg IK controls held still relative to the hips; hips keep
+#                              the vanilla bob. Diagnostic split; set only ONE of the two wrappers at a time (same priority).
+# Priority 127: vanilla player_locomotion.anims is 200 (no vars); the variant locomotion sets (box/sick/guitar/sandstorm)
+# are 128. Lower number wins (static evidence only, see UTPP utpp_foot_tpp.archive.xl notes); not verified in game here.
+animations:
+  - entity:
+      - base\characters\entities\player\player_ma_fpp.ent
+      - ep1\characters\entities\player\player_ma_fpp_ep1.ent
+    component: root
+    set: cyberfall\animations\cf_wallrun_hold_ma.anims
+    vars: [cyberfall_wallrun]
+    priority: 127
+  - entity:
+      - base\characters\entities\player\player_wa_fpp.ent
+      - ep1\characters\entities\player\player_wa_fpp_ep1.ent
+    component: root
+    set: cyberfall\animations\cf_wallrun_hold_wa.anims
+    vars: [cyberfall_wallrun]
+    priority: 127
+  - entity:
+      - base\characters\entities\player\player_ma_fpp.ent
+      - ep1\characters\entities\player\player_ma_fpp_ep1.ent
+    component: root
+    set: cyberfall\animations\cf_wallrun_legs_ma.anims
+    vars: [cyberfall_wallrun_legs]
+    priority: 127
+  - entity:
+      - base\characters\entities\player\player_wa_fpp.ent
+      - ep1\characters\entities\player\player_wa_fpp_ep1.ent
+    component: root
+    set: cyberfall\animations\cf_wallrun_legs_wa.anims
+    vars: [cyberfall_wallrun_legs]
+    priority: 127

@@ -97,3 +97,8 @@ Next (needs the machine): measure the foot rotation relative to the shin in the 
 from the measured rest rotation (flat sole on the wall plane) instead of a guessed frame; then re-profile: foot axes should go flat
 (sd near 0) while pinned. Also hold the hips bob (the hips slot cannot be moved from script; the bob may need a camera/body offset
 or the asset route).
+
+Correction (5 Dec, research A3, `docs/research/a3.md`): the table above overstates pinning. After the first 100 ms the glide feet move
+39/45 mm relative to the hips, but both still move ~140 mm in world Z, so the capture does not show world pinning. Hip bob comes from the
+gait clips themselves (they animate `Hips` before IK), so no script input stops it; only a replaced clip does. See `docs/research/` and
+`dev/asset-proto/` (offline prototype, untested in game; the packed `.archive` is not committed, rebuild with `tools/make.sh`).
