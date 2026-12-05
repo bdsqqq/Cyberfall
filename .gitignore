@@ -11,3 +11,4 @@
 /crates/cyberfall-plugin/target
 dev/asset-proto/archive/pc/mod/*.archive
 dev/asset-proto-thr/**/*.archive
+dev/asset-graph/**/*.archive
