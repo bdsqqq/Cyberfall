@@ -58,6 +58,10 @@ public func CfAngleDeg(a: Vector4, b: Vector4) -> Float {
 }
 
 public func CyberfallHandsFree(scriptInterface: ref<StateGameScriptInterface>) -> Bool {
+  // Test rig only (dev/harness/cyberfall-harness.yaml): the rig's save has Gorilla Arms drawn, so hands are never free.
+  if TweakDBInterface.GetBool(t"Cyberfall.forceHands", false) {
+    return true;
+  };
   let psm: ref<PlayerStateMachineDef> = GetAllBlackboardDefs().PlayerStateMachine;
   let bb: ref<IBlackboard> = scriptInterface.localBlackboard;
   return !DefaultTransition.HasRightWeaponEquipped(scriptInterface) && !DefaultTransition.HasLeftWeaponEquipped(scriptInterface)
@@ -363,7 +367,12 @@ public class CfPose {
         this.SendHover(player, 1);
       };
     };
-    if this.mode == 1 || this.mode == 6 {
+    if this.mode == 1 {
+      return;
+    };
+    if this.mode == 6 {
+      // Hide mode keeps the wall hand (the player's favourite part): no feet, only the arm target.
+      this.HandFrame(player, p, n, t, f, gap, handsFree);
       return;
     };
     let stride: Float = CfStride(along, this.k);

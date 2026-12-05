@@ -2,3 +2,4 @@
 # rig can change it live with TweakDB:SetFlat.
 Cyberfall.liveLog: true
 Cyberfall.sinkGravity: -3.0
+Cyberfall.forceHands: true
