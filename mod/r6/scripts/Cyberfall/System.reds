@@ -10,7 +10,7 @@ public class CyberfallSystem extends ScriptableSystem {
   public let sensor: ref<CfSensorStats>;
   private let tweaks: ref<CyberfallTweaksStatus>;
   private let pose: ref<CfPose>;
-  public let poseSetting: CyberfallPoseSetting = CyberfallPoseSetting.Cycle;
+  public let poseSetting: CyberfallPoseSetting = CyberfallPoseSetting.Hide;
   private let runIndex: Int32;
   private let modeRuns: array<Int32>;
   private let capsLogged: Bool;

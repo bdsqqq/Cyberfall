@@ -45,8 +45,8 @@ public class CyberfallLocalSettings extends ScriptableSystem {
   @runtimeProperty("ModSettings.mod", "Cyberfall")
   @runtimeProperty("ModSettings.category", "Wallrunning")
   @runtimeProperty("ModSettings.category.order", "1")
-  @runtimeProperty("ModSettings.displayName", "Body pose (test)")
-  @runtimeProperty("ModSettings.description", "What V's legs and hand do on a wall. Cycle swaps pose every 6 runs and names it on screen, for testing.")
+  @runtimeProperty("ModSettings.displayName", "Body pose")
+  @runtimeProperty("ModSettings.description", "What V's legs and hand do on a wall. G hides the legs during a run (default). Cycle swaps pose every few runs and names it on screen, for testing.")
   @runtimeProperty("ModSettings.displayValues.Cycle", "Cycle (test)")
   @runtimeProperty("ModSettings.displayValues.Off", "A: off")
   @runtimeProperty("ModSettings.displayValues.Fall", "B: hover pose")
@@ -55,7 +55,7 @@ public class CyberfallLocalSettings extends ScriptableSystem {
   @runtimeProperty("ModSettings.displayValues.Orient", "E: slow glide + foot angle")
   @runtimeProperty("ModSettings.displayValues.Sink", "F: slow glide + gentle sink")
   @runtimeProperty("ModSettings.displayValues.Hide", "G: hide legs")
-  public let poseMode: CyberfallPoseSetting = CyberfallPoseSetting.Cycle;
+  public let poseMode: CyberfallPoseSetting = CyberfallPoseSetting.Hide;
 
   @runtimeProperty("ModSettings.mod", "Cyberfall")
   @runtimeProperty("ModSettings.category", "Sliding")
