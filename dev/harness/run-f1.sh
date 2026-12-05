@@ -180,8 +180,8 @@ keys() {
 # place THETA DIST S0 -> place.sh, then verify V is within 1.0 m of the requested spot (same geometry as place.sh)
 place() {
   want=$(python3 -c "
-import sys; th, d, s0 = map(float, sys.argv[1:4]); n = (-0.83, 0.56); t = (0.56, 0.83); o = (-1115.3, 435.1)
-print(f'{o[0] + t[0]*s0 + n[0]*(d-0.64):.3f} {o[1] + t[1]*s0 + n[1]*(d-0.64):.3f}')" "$1" "$2" "$3") || return 1
+import sys; th, d, s0 = map(float, sys.argv[1:4]); n = (-0.83, 0.56); t = (0.56, 0.83); o = (-1115.3, 435.1); import os; off = float(os.environ.get('CF_WALL_OFF', '0'))
+print(f'{o[0] + t[0]*s0 + n[0]*(d-0.64+off):.3f} {o[1] + t[1]*s0 + n[1]*(d-0.64+off):.3f}')" "$1" "$2" "$3") || return 1
   "$RIG/place.sh" "$1" "$2" "$3" >/dev/null || { echo "   place.sh failed" >&2; return 1; }
   set -- $want
   pr=$("$HERE/lua.sh" "local v=Game.GetPlayer():GetWorldPosition(); local d=math.sqrt((v.x-($1))^2+(v.y-($2))^2); if d>1.0 then error(string.format('V is %.2f m from the spot', d)) end; return string.format('%.2f m', d)") \

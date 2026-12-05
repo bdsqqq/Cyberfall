@@ -8,7 +8,9 @@ python3 - "$THETA" "$DIST" "$S0" > /tmp/cf-harness/wall.lua <<'PY'
 import sys, math
 th, d, s0 = map(float, sys.argv[1:4])
 n = (-0.83, 0.56); t = (0.56, 0.83); o = (-1115.3, 435.1)
-x = o[0] + t[0]*s0 + n[0]*(d-0.64); y = o[1] + t[1]*s0 + n[1]*(d-0.64)
+import os
+off = float(os.environ.get('CF_WALL_OFF', '0'))  # 3.64 = CyberfallTestLane (dev/lane): its run face is 3.64 m in front of the container face
+x = o[0] + t[0]*s0 + n[0]*(d-0.64+off); y = o[1] + t[1]*s0 + n[1]*(d-0.64+off)
 # heading = t rotated toward -n by th degrees
 r = math.radians(th)
 hx = t[0]*math.cos(r) - n[0]*math.sin(r); hy = t[1]*math.cos(r) - n[1]*math.sin(r)
